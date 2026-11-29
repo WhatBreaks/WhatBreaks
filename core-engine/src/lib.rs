@@ -21,6 +21,7 @@
 //! - [`compat_assessment`]: Analysis of a version transition against compatibility claims.
 //! - [`compat_evidence`]: Compatibility knowledge evidence and finding status derivation.
 //! - [`candidate_dependency_impact`]: Possible dependent resources for breaking claims.
+//! - [`UpgradeRiskReport`]: Human-readable compatibility and topology findings.
 
 pub mod answer;
 pub mod compat_assessment;
@@ -36,6 +37,7 @@ pub mod provenance;
 pub mod relationship;
 pub mod resource;
 pub mod traversal;
+mod upgrade_report;
 pub mod version;
 
 pub use answer::{
@@ -73,6 +75,7 @@ pub use resource::{
     Attributes, Provider, Resource, ResourceId, ResourceIdentity, ResourceKind, ResourceMetadata,
 };
 pub use traversal::{Traversal, TraversalDirection, TraversalNode, TraversalResult};
+pub use upgrade_report::UpgradeRiskReport;
 pub use version::{
     DottedNumericOrdering, VersionKnowledge, VersionOrdering, VersionRef, VersionTransition,
 };
