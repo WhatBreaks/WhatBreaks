@@ -43,6 +43,7 @@ async fn test_rpc_empty_target() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let err = svc.analyze_impact(req).await.unwrap_err();
@@ -62,6 +63,7 @@ async fn test_rpc_empty_resource_identity_field() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let err = svc.analyze_impact(req).await.unwrap_err();
@@ -77,6 +79,7 @@ async fn test_rpc_invalid_direction() {
         direction: "sideways".to_string(),
         max_depth: 3,
         workspace_id: "".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let err = svc.analyze_impact(req).await.unwrap_err();
@@ -92,6 +95,7 @@ async fn test_rpc_zero_max_depth() {
         direction: "incoming".to_string(),
         max_depth: 0,
         workspace_id: "".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let err = svc.analyze_impact(req).await.unwrap_err();
@@ -107,6 +111,7 @@ async fn test_rpc_unmaterialized_workspace_returns_failed_precondition() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let err = svc.analyze_impact(req).await.unwrap_err();
@@ -132,6 +137,7 @@ async fn test_rpc_materialized_empty_workspace_returns_empty_answer() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "empty-ws".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let resp = svc.analyze_impact(req).await.unwrap().into_inner();
@@ -142,6 +148,109 @@ async fn test_rpc_materialized_empty_workspace_returns_empty_answer() {
     assert!(resp.paths.is_empty());
     assert!(resp.evidence.is_empty());
     assert!(resp.explanation_facts.is_empty());
+    assert!(resp.compatibility.is_none());
+}
+
+#[tokio::test]
+async fn test_rpc_assesses_version_evidence_separately_from_resource_impact() {
+    let svc = AnswerServiceImpl::default();
+    svc.load_state(Request::new(proto::LoadStateRequest {
+        workspace_id: "compatibility".into(),
+        ..Default::default()
+    }))
+    .await
+    .unwrap();
+    let legacy = AnalyzeImpactRequest {
+        target: Some(proto_identity("kubernetes", "service", "api")),
+        direction: "incoming".into(),
+        max_depth: 3,
+        workspace_id: "compatibility".into(),
+        ..Default::default()
+    };
+    let original = svc
+        .analyze_impact(Request::new(legacy.clone()))
+        .await
+        .unwrap()
+        .into_inner();
+    let mut upgraded = svc
+        .analyze_impact(Request::new(AnalyzeImpactRequest {
+            version_transition: Some(proto::VersionTransition {
+                component: "postgresql".into(),
+                scheme: "dotted".into(),
+                from_version: "15.8".into(),
+                to_version: "17.1".into(),
+            }),
+            ..legacy.clone()
+        }))
+        .await
+        .unwrap()
+        .into_inner();
+    let compatibility = upgraded.compatibility.take().unwrap();
+    assert_eq!(original, upgraded);
+    assert_eq!(
+        compatibility.status(),
+        proto::CompatibilityStatus::FindingsFound
+    );
+    assert!(compatibility.reasons.is_empty());
+    let breaking = compatibility
+        .findings
+        .iter()
+        .find(|entry| entry.claim.contains("promote_trigger_file"))
+        .unwrap();
+    assert_eq!(breaking.component, "postgresql");
+    assert_eq!(breaking.effect(), proto::CompatibilityEffect::Breaking);
+    let source = breaking.source.as_ref().unwrap();
+    assert_eq!(
+        source.authority(),
+        proto::CompatibilitySourceAuthority::Official
+    );
+    assert!(source.url.contains("/docs/16/"));
+    assert!(!source.title.is_empty());
+    assert!(!source.reviewed_on.is_empty());
+    assert!(source.content_hash.starts_with("sha256:"));
+
+    for (component, from_version, to_version, status, reason) in [
+        (
+            "unlisted-component",
+            "1",
+            "2",
+            proto::CompatibilityStatus::NoPackForComponent,
+            "NO_PACK_FOR_COMPONENT",
+        ),
+        (
+            "postgresql",
+            "15.8",
+            "15.8",
+            proto::CompatibilityStatus::NoFindings,
+            "NOT_AN_UPGRADE",
+        ),
+        (
+            "kubernetes",
+            "",
+            "1.25.0",
+            proto::CompatibilityStatus::NoFindings,
+            "UNKNOWN_VERSION",
+        ),
+    ] {
+        let response = svc
+            .analyze_impact(Request::new(AnalyzeImpactRequest {
+                version_transition: Some(proto::VersionTransition {
+                    component: component.into(),
+                    scheme: "dotted".into(),
+                    from_version: from_version.into(),
+                    to_version: to_version.into(),
+                }),
+                ..legacy.clone()
+            }))
+            .await
+            .unwrap()
+            .into_inner()
+            .compatibility
+            .unwrap();
+        assert_eq!(response.status(), status);
+        assert!(response.findings.is_empty());
+        assert_eq!(response.reasons, [reason]);
+    }
 }
 
 #[tokio::test]
@@ -203,11 +312,13 @@ async fn test_in_process_grpc_server_and_client_roundtrip() {
         direction: "incoming".to_string(),
         max_depth: 2,
         workspace_id: "".to_string(),
+        version_transition: None,
         proposed_change: None,
     };
 
     let resp = client.analyze_impact(req).await.unwrap().into_inner();
 
+    assert!(resp.compatibility.is_none());
     assert_eq!(resp.target.unwrap().provider_id, "payments-api");
     let summary = resp.summary.unwrap();
     assert_eq!(summary.impacted_count, 2);
@@ -283,6 +394,7 @@ async fn test_rpc_load_state_and_workspace_isolation() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "workspace-A".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let resp_a = answer_svc.analyze_impact(req_a).await.unwrap().into_inner();
@@ -296,6 +408,7 @@ async fn test_rpc_load_state_and_workspace_isolation() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "workspace-B".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let err_b = answer_svc.analyze_impact(req_b).await.unwrap_err();
@@ -318,6 +431,7 @@ async fn test_rpc_load_state_and_workspace_isolation() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "workspace-B".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let resp_b = answer_svc
@@ -335,6 +449,7 @@ async fn test_rpc_load_state_and_workspace_isolation() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "workspace-A".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let resp_a2 = answer_svc
@@ -383,6 +498,7 @@ async fn test_rpc_change_aware_delete_vs_update() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "test-ws".to_string(),
+        version_transition: None,
         proposed_change: Some(proto::ProposedChange {
             change_type: proto::ChangeType::Delete as i32,
             details: "deleting db instance".to_string(),
@@ -411,6 +527,7 @@ async fn test_rpc_change_aware_delete_vs_update() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "test-ws".to_string(),
+        version_transition: None,
         proposed_change: Some(proto::ProposedChange {
             change_type: proto::ChangeType::Update as i32,
             details: "updating connection pool".to_string(),
@@ -438,6 +555,7 @@ async fn test_rpc_change_aware_delete_vs_update() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "test-ws".to_string(),
+        version_transition: None,
         proposed_change: Some(proto::ProposedChange {
             change_type: proto::ChangeType::Scale as i32,
             details: "scaling replicas".to_string(),
@@ -471,6 +589,7 @@ async fn test_rpc_change_aware_delete_vs_update() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "test-ws".to_string(),
+        version_transition: None,
         proposed_change: Some(proto::ProposedChange {
             change_type: proto::ChangeType::Replace as i32,
             details: "replacing db instance".to_string(),
@@ -507,6 +626,7 @@ async fn test_rpc_change_aware_delete_vs_update() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "test-ws".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let resp_legacy = answer_svc
@@ -525,6 +645,7 @@ async fn test_rpc_change_aware_delete_vs_update() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "test-ws".to_string(),
+        version_transition: None,
         proposed_change: Some(proto::ProposedChange {
             change_type: proto::ChangeType::Unspecified as i32,
             details: "".to_string(),
@@ -543,6 +664,7 @@ async fn test_rpc_change_aware_delete_vs_update() {
         direction: "incoming".to_string(),
         max_depth: 3,
         workspace_id: "test-ws".to_string(),
+        version_transition: None,
         proposed_change: Some(proto::ProposedChange {
             change_type: 999,
             details: "".to_string(),
@@ -595,6 +717,7 @@ async fn test_rpc_invalidate_workspace() {
         direction: "incoming".to_string(),
         max_depth: 2,
         workspace_id: "ws-a".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let res_a = answer_svc.analyze_impact(query_a).await.unwrap().into_inner();
@@ -614,6 +737,7 @@ async fn test_rpc_invalidate_workspace() {
         direction: "incoming".to_string(),
         max_depth: 2,
         workspace_id: "ws-a".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let err_a = answer_svc.analyze_impact(query_a2).await.unwrap_err();
@@ -625,6 +749,7 @@ async fn test_rpc_invalidate_workspace() {
         direction: "incoming".to_string(),
         max_depth: 2,
         workspace_id: "ws-b".to_string(),
+        version_transition: None,
         proposed_change: None,
     });
     let res_b = answer_svc.analyze_impact(query_b).await.unwrap().into_inner();

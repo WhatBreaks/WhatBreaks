@@ -100,8 +100,8 @@ use wb_core_proto::core_v1::{
 };
 
 use crate::convert::{
-    impact_answer_to_proto, proto_to_answer_request, proto_to_diagnostic, proto_to_relationship,
-    proto_to_relationship_evidence, proto_to_resource_identity,
+    compatibility_result, impact_answer_to_proto, proto_to_answer_request, proto_to_diagnostic,
+    proto_to_relationship, proto_to_relationship_evidence, proto_to_resource_identity,
 };
 
 /// Tenant state encapsulating the authoritative Graph, ProvenanceStore, and Evidence.
@@ -202,9 +202,11 @@ impl AnswerService for AnswerServiceImpl {
         &self,
         request: Request<AnalyzeImpactRequest>,
     ) -> Result<Response<AnalyzeImpactResponse>, Status> {
-        let req = request.into_inner();
+        let mut req = request.into_inner();
         let ws_id = req.workspace_id.clone();
+        let version_transition = req.version_transition.take();
         let domain_req = proto_to_answer_request(req)?;
+        let compatibility = version_transition.map(compatibility_result).transpose()?;
 
         let tenants = self
             .tenants
@@ -227,7 +229,8 @@ impl AnswerService for AnswerServiceImpl {
             &tenant_state.evidence,
             &domain_req,
         );
-        let proto_resp = impact_answer_to_proto(answer);
+        let mut proto_resp = impact_answer_to_proto(answer);
+        proto_resp.compatibility = compatibility;
 
         let mut resp = Response::new(proto_resp);
         if let Ok(val) = self.instance_id.parse() {

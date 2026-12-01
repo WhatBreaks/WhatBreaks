@@ -272,9 +272,14 @@ use wb_core_engine::answer::{
     AnswerEvidence, AnswerRelationship, AnswerRequest, ExplanationFact, ImpactAnswer, ImpactPath,
     ImpactSummary,
 };
+use wb_core_engine::compat_evidence::{ClaimEffect, KnowledgeEvidence, SourceAuthority};
 use wb_core_engine::impact::{ChangeAssessment, ChangeType, ProposedChange};
+use wb_core_engine::knowledge_pack::{load_knowledge_pack, KUBERNETES_PACK, POSTGRESQL_PACK};
 use wb_core_engine::traversal::TraversalDirection;
-use wb_core_engine::ImpactedResource;
+use wb_core_engine::{
+    analyze_version_compatibility, CompatibilityAssessmentReason, DottedNumericOrdering,
+    ImpactedResource, VersionRef, VersionTransition,
+};
 
 /// Convert a protobuf `AnalyzeImpactRequest` into the domain `AnswerRequest`.
 pub fn proto_to_answer_request(p: proto::AnalyzeImpactRequest) -> Result<AnswerRequest, Status> {
@@ -333,6 +338,98 @@ pub fn proto_to_answer_request(p: proto::AnalyzeImpactRequest) -> Result<AnswerR
     let mut answer_req = AnswerRequest::new(target, direction, p.max_depth as usize);
     answer_req.proposed_change = proposed_change;
     Ok(answer_req)
+}
+
+/// Assess optional compatibility evidence without modifying the resource-level answer.
+pub fn compatibility_result(
+    input: proto::VersionTransition,
+) -> Result<proto::CompatibilityResult, Status> {
+    let component = input.component.trim();
+    let scheme = input.scheme.trim();
+    if component.is_empty() || scheme.is_empty() {
+        return Err(Status::invalid_argument(
+            "version_transition.component and version_transition.scheme must be nonempty",
+        ));
+    }
+
+    let pack = match component {
+        "postgresql" => POSTGRESQL_PACK,
+        "kubernetes" => KUBERNETES_PACK,
+        _ => {
+            return Ok(proto::CompatibilityResult {
+                status: proto::CompatibilityStatus::NoPackForComponent as i32,
+                findings: Vec::new(),
+                reasons: vec!["NO_PACK_FOR_COMPONENT".into()],
+            });
+        }
+    };
+    let version = |raw: &str| {
+        if raw.trim().is_empty() {
+            VersionRef::unknown(scheme)
+        } else {
+            VersionRef::known(scheme, raw.trim())
+        }
+    };
+    let transition = VersionTransition::new(
+        component,
+        version(&input.from_version),
+        version(&input.to_version),
+    );
+    let claims = load_knowledge_pack(pack).map_err(|error| {
+        Status::internal(format!("invalid embedded compatibility data: {error}"))
+    })?;
+    let assessment = analyze_version_compatibility(&transition, &claims, &DottedNumericOrdering);
+    let findings: Vec<_> = assessment
+        .breaking_claims
+        .into_iter()
+        .chain(assessment.non_breaking_claims)
+        .map(compatibility_finding_to_proto)
+        .collect();
+    let status = if findings.is_empty() {
+        proto::CompatibilityStatus::NoFindings
+    } else {
+        proto::CompatibilityStatus::FindingsFound
+    };
+    let reasons = assessment
+        .reason
+        .map(|reason| match reason {
+            CompatibilityAssessmentReason::UnknownVersion => "UNKNOWN_VERSION",
+            CompatibilityAssessmentReason::IncomparableVersions => "INCOMPARABLE_VERSIONS",
+            CompatibilityAssessmentReason::NotAnUpgrade => "NOT_AN_UPGRADE",
+            CompatibilityAssessmentReason::NoApplicableEvidence => "NO_APPLICABLE_EVIDENCE",
+        })
+        .map(String::from)
+        .into_iter()
+        .collect();
+
+    Ok(proto::CompatibilityResult {
+        status: status as i32,
+        findings,
+        reasons,
+    })
+}
+
+fn compatibility_finding_to_proto(claim: &KnowledgeEvidence) -> proto::CompatibilityFinding {
+    let effect = match claim.effect {
+        ClaimEffect::Breaking => proto::CompatibilityEffect::Breaking,
+        ClaimEffect::NonBreaking => proto::CompatibilityEffect::NonBreaking,
+    };
+    let authority = match claim.source.authority {
+        SourceAuthority::Official => proto::CompatibilitySourceAuthority::Official,
+        SourceAuthority::Community => proto::CompatibilitySourceAuthority::Community,
+    };
+    proto::CompatibilityFinding {
+        component: claim.component.clone(),
+        effect: effect as i32,
+        claim: claim.claim.clone(),
+        source: Some(proto::CompatibilitySourceReference {
+            url: claim.source.url.clone(),
+            title: claim.source.title.clone(),
+            reviewed_on: claim.source.reviewed_on.clone(),
+            content_hash: claim.source.content_hash.clone(),
+            authority: authority as i32,
+        }),
+    }
 }
 
 /// Convert domain `ImpactSummary` to protobuf `ImpactSummary`.
@@ -610,5 +707,6 @@ pub fn impact_answer_to_proto(ans: ImpactAnswer) -> proto::AnalyzeImpactResponse
             .map(change_assessment_to_proto),
         completeness,
         diagnostics,
+        compatibility: None,
     }
 }
