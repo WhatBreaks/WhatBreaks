@@ -290,9 +290,17 @@ All error responses adhere to the standard JSON structure:
   "proposed_change": {
     "change_type": "DELETE",
     "details": "decommissioning service"
+  },
+  "version_transition": {
+    "component": "postgresql",
+    "from_version": "15.8",
+    "to_version": "16.1"
   }
 }
 ```
+
+The optional `version_transition` asks the engine for compatibility evidence for one component. A missing or blank `scheme` defaults to `dotted`, the scheme used by the bundled knowledge packs. Empty versions indicate an unknown version.
+
 - **Response `200 OK`**:
 ```json
 {
@@ -407,9 +415,29 @@ All error responses adhere to the standard JSON structure:
   "completeness": {
     "is_complete": true,
     "status": "COMPLETE"
+  },
+  "compatibility": {
+    "status": "FINDINGS_FOUND",
+    "findings": [
+      {
+        "component": "postgresql",
+        "effect": "BREAKING",
+        "claim": "PostgreSQL 16 removes the promote_trigger_file server setting. Operators who use a trigger file for standby promotion must change that workflow before upgrading.",
+        "source": {
+          "url": "https://www.postgresql.org/docs/16/release-16.html#RELEASE-16-MIGRATION",
+          "title": "PostgreSQL 16 release notes, migration to version 16",
+          "reviewed_on": "2026-12-01",
+          "content_hash": "sha256:6fad06aa02abb6fad9d3cc420416fe156b8cd0a31c34a5f06c057740e4f266eb",
+          "authority": "OFFICIAL"
+        }
+      }
+    ],
+    "reasons": []
   }
 }
 ```
+
+`compatibility` is omitted when the engine returns no assessment, including when no transition is supplied. It is separate from the resource impact summary and paths. `NO_PACK_FOR_COMPONENT` means no data is available for the component. `NO_FINDINGS` means a pack exists but returned no applicable claims for the transition. Both can include reasons and an empty findings array.
 
 ---
 

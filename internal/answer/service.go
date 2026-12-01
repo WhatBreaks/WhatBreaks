@@ -151,6 +151,18 @@ func (s *service) AnalyzeImpact(ctx context.Context, req ImpactRequest) (*Impact
 		WorkspaceId:    req.WorkspaceID,
 		ProposedChange: protoChange,
 	}
+	if transition := req.VersionTransition; transition != nil {
+		scheme := strings.TrimSpace(transition.Scheme)
+		if scheme == "" {
+			scheme = "dotted"
+		}
+		protoReq.VersionTransition = &corev1.VersionTransition{
+			Component:   transition.Component,
+			Scheme:      scheme,
+			FromVersion: transition.FromVersion,
+			ToVersion:   transition.ToVersion,
+		}
+	}
 
 	protoResp, err := s.client.AnalyzeImpact(ctx, protoReq)
 	duration := time.Since(start)
@@ -419,6 +431,39 @@ func transformProtoResponse(resp *corev1.AnalyzeImpactResponse) *ImpactAnswer {
 		ChangeAssessment:  changeAssessment,
 		Completeness:      completeness,
 		Diagnostics:       diagnostics,
+		Compatibility:     transformCompatibility(resp.Compatibility),
+	}
+}
+
+func transformCompatibility(result *corev1.CompatibilityResult) *CompatibilityResult {
+	if result == nil {
+		return nil
+	}
+	findings := make([]CompatibilityFinding, 0, len(result.Findings))
+	for _, entry := range result.Findings {
+		if entry == nil {
+			continue
+		}
+		finding := CompatibilityFinding{
+			Component: entry.Component,
+			Effect:    strings.TrimPrefix(entry.Effect.String(), "COMPATIBILITY_EFFECT_"),
+			Claim:     entry.Claim,
+		}
+		if source := entry.Source; source != nil {
+			finding.Source = &CompatibilitySourceReference{
+				URL:         source.Url,
+				Title:       source.Title,
+				ReviewedOn:  source.ReviewedOn,
+				ContentHash: source.ContentHash,
+				Authority:   strings.TrimPrefix(source.Authority.String(), "COMPATIBILITY_SOURCE_AUTHORITY_"),
+			}
+		}
+		findings = append(findings, finding)
+	}
+	return &CompatibilityResult{
+		Status:   strings.TrimPrefix(result.Status.String(), "COMPATIBILITY_STATUS_"),
+		Findings: findings,
+		Reasons:  copyStringSlice(result.Reasons),
 	}
 }
 

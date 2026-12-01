@@ -112,6 +112,38 @@ type DiagnosticItem struct {
 	LastObservedAt     string            `json:"last_observed_at,omitempty"`
 }
 
+// VersionTransition requests compatibility evidence for one component upgrade.
+type VersionTransition struct {
+	Component   string `json:"component"`
+	Scheme      string `json:"scheme,omitempty"`
+	FromVersion string `json:"from_version"`
+	ToVersion   string `json:"to_version"`
+}
+
+// CompatibilitySourceReference identifies the evidence cited by a finding.
+type CompatibilitySourceReference struct {
+	URL         string `json:"url"`
+	Title       string `json:"title"`
+	ReviewedOn  string `json:"reviewed_on"`
+	ContentHash string `json:"content_hash"`
+	Authority   string `json:"authority"`
+}
+
+// CompatibilityFinding describes a version-specific claim and its provenance.
+type CompatibilityFinding struct {
+	Component string                        `json:"component"`
+	Effect    string                        `json:"effect"`
+	Claim     string                        `json:"claim"`
+	Source    *CompatibilitySourceReference `json:"source,omitempty"`
+}
+
+// CompatibilityResult reports evidence independently of the impact graph.
+type CompatibilityResult struct {
+	Status   string                 `json:"status"`
+	Findings []CompatibilityFinding `json:"findings"`
+	Reasons  []string               `json:"reasons"`
+}
+
 // ImpactAnswer is the complete deterministic, explainable answer returned by the Answer Engine.
 type ImpactAnswer struct {
 	Target            ResourceIdentity      `json:"target"`
@@ -124,13 +156,15 @@ type ImpactAnswer struct {
 	ChangeAssessment  *ChangeAssessment     `json:"change_assessment,omitempty"`
 	Completeness      *AnalysisCompleteness `json:"completeness,omitempty"`
 	Diagnostics       []DiagnosticItem      `json:"diagnostics,omitempty"`
+	Compatibility     *CompatibilityResult  `json:"compatibility,omitempty"`
 }
 
 // ImpactRequest defines the incoming payload for impact analysis.
 type ImpactRequest struct {
-	Target         *ResourceIdentity `json:"target"`
-	Direction      string            `json:"direction"`
-	MaxDepth       uint32            `json:"max_depth"`
-	WorkspaceID    string            `json:"workspace_id,omitempty"`
-	ProposedChange *ProposedChange   `json:"proposed_change,omitempty"`
+	Target            *ResourceIdentity  `json:"target"`
+	Direction         string             `json:"direction"`
+	MaxDepth          uint32             `json:"max_depth"`
+	WorkspaceID       string             `json:"workspace_id,omitempty"`
+	ProposedChange    *ProposedChange    `json:"proposed_change,omitempty"`
+	VersionTransition *VersionTransition `json:"version_transition,omitempty"`
 }
