@@ -20,6 +20,7 @@
 //! - [`version`]: Version knowledge, ordering schemes, and transition models.
 //! - [`compat_assessment`]: Analysis of a version transition against compatibility claims.
 //! - [`compat_evidence`]: Compatibility knowledge evidence and finding status derivation.
+//! - [`knowledge_pack`]: Validated, versioned JSON compatibility evidence.
 //! - [`candidate_dependency_impact`]: Possible dependent resources for breaking claims.
 //! - [`UpgradeRiskReport`]: Human-readable compatibility and topology findings.
 
@@ -33,6 +34,7 @@ pub mod evidence;
 pub mod graph;
 pub mod history;
 pub mod impact;
+pub mod knowledge_pack;
 pub mod provenance;
 pub mod relationship;
 pub mod resource;
