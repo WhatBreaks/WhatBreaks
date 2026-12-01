@@ -248,6 +248,15 @@ message ChangeAssessment {
   repeated string limitations = 4;
 }
 
+// Optional input to the compatibility evidence assessment.
+message VersionTransition {
+  string component = 1;
+  string scheme = 2;
+  // Empty versions are unknown.
+  string from_version = 3;
+  string to_version = 4;
+}
+
 // A request to compute the candidate blast radius and structured explanation.
 message AnalyzeImpactRequest {
   // Target resource to evaluate for change or failure impact.
@@ -264,6 +273,8 @@ message AnalyzeImpactRequest {
 
   // Proposed change intent for change-aware impact analysis (optional).
   ProposedChange proposed_change = 5;
+
+  optional VersionTransition version_transition = 6;
 }
 
 // Deterministic aggregate facts summarizing the candidate blast radius.
@@ -357,6 +368,48 @@ message DiagnosticItem {
   string last_observed_at = 12;
 }
 
+enum CompatibilityStatus {
+  COMPATIBILITY_STATUS_UNSPECIFIED = 0;
+  COMPATIBILITY_STATUS_FINDINGS_FOUND = 1;
+  // A pack exists, but this transition yielded no applicable claims.
+  COMPATIBILITY_STATUS_NO_FINDINGS = 2;
+  COMPATIBILITY_STATUS_NO_PACK_FOR_COMPONENT = 3;
+}
+
+enum CompatibilityEffect {
+  COMPATIBILITY_EFFECT_UNSPECIFIED = 0;
+  COMPATIBILITY_EFFECT_BREAKING = 1;
+  COMPATIBILITY_EFFECT_NON_BREAKING = 2;
+}
+
+enum CompatibilitySourceAuthority {
+  COMPATIBILITY_SOURCE_AUTHORITY_UNSPECIFIED = 0;
+  COMPATIBILITY_SOURCE_AUTHORITY_OFFICIAL = 1;
+  COMPATIBILITY_SOURCE_AUTHORITY_COMMUNITY = 2;
+}
+
+message CompatibilitySourceReference {
+  string url = 1;
+  string title = 2;
+  string reviewed_on = 3;
+  string content_hash = 4;
+  CompatibilitySourceAuthority authority = 5;
+}
+
+message CompatibilityFinding {
+  string component = 1;
+  CompatibilityEffect effect = 2;
+  string claim = 3;
+  CompatibilitySourceReference source = 4;
+}
+
+// Compatibility claims are separate from inferred dependency paths.
+message CompatibilityResult {
+  CompatibilityStatus status = 1;
+  repeated CompatibilityFinding findings = 2;
+  repeated string reasons = 3;
+}
+
 // Response from AnswerEngine containing structured, explainable impact facts.
 message AnalyzeImpactResponse {
   ResourceIdentity target = 1;
@@ -369,6 +422,7 @@ message AnalyzeImpactResponse {
   ChangeAssessment change_assessment = 8;
   AnalysisCompleteness completeness = 9;
   repeated DiagnosticItem diagnostics = 10;
+  optional CompatibilityResult compatibility = 11;
 }
 
 // ---------------------------------------------------------------------------
