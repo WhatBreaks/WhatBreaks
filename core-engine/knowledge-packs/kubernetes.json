@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "component": "kubernetes",
+  "claims": [
+    {
+      "applies_from": {
+        "scheme": "dotted",
+        "lower": null,
+        "upper": "1.22",
+        "lower_inclusive": false,
+        "upper_inclusive": false
+      },
+      "applies_to": {
+        "scheme": "dotted",
+        "lower": "1.22",
+        "upper": null,
+        "lower_inclusive": true,
+        "upper_inclusive": false
+      },
+      "effect": "BREAKING",
+      "claim": "Kubernetes 1.22 stops serving the extensions/v1beta1 and networking.k8s.io/v1beta1 Ingress APIs. Manifests and clients still using either version must move to networking.k8s.io/v1.",
+      "source": {
+        "url": "https://kubernetes.io/docs/reference/using-api/deprecation-guide/#v1-22",
+        "title": "Kubernetes deprecated API migration guide, v1.22",
+        "reviewed_on": "2026-12-01",
+        "content_hash": "sha256:f13a4abf8ad4d4a543e6597380ae579cb444a7df3ae1a9e2689f619ccfedbf24",
+        "authority": "OFFICIAL"
+      }
+    },
+    {
+      "applies_from": {
+        "scheme": "dotted",
+        "lower": null,
+        "upper": "1.25",
+        "lower_inclusive": false,
+        "upper_inclusive": false
+      },
+      "applies_to": {
+        "scheme": "dotted",
+        "lower": "1.25",
+        "upper": null,
+        "lower_inclusive": true,
+        "upper_inclusive": false
+      },
+      "effect": "BREAKING",
+      "claim": "Kubernetes 1.25 stops serving discovery.k8s.io/v1beta1 EndpointSlices. Manifests and clients still using that API must move to discovery.k8s.io/v1.",
+      "source": {
+        "url": "https://kubernetes.io/docs/reference/using-api/deprecation-guide/#v1-25",
+        "title": "Kubernetes deprecated API migration guide, v1.25",
+        "reviewed_on": "2026-12-01",
+        "content_hash": "sha256:f13a4abf8ad4d4a543e6597380ae579cb444a7df3ae1a9e2689f619ccfedbf24",
+        "authority": "OFFICIAL"
+      }
+    }
+  ]
+}

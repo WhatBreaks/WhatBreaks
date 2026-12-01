@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "component": "postgresql",
+  "claims": [
+    {
+      "applies_from": {
+        "scheme": "dotted",
+        "lower": null,
+        "upper": "16",
+        "lower_inclusive": false,
+        "upper_inclusive": false
+      },
+      "applies_to": {
+        "scheme": "dotted",
+        "lower": "16",
+        "upper": null,
+        "lower_inclusive": true,
+        "upper_inclusive": false
+      },
+      "effect": "BREAKING",
+      "claim": "PostgreSQL 16 removes the promote_trigger_file server setting. Operators who use a trigger file for standby promotion must change that workflow before upgrading.",
+      "source": {
+        "url": "https://www.postgresql.org/docs/16/release-16.html#RELEASE-16-MIGRATION",
+        "title": "PostgreSQL 16 release notes, migration to version 16",
+        "reviewed_on": "2026-12-01",
+        "content_hash": "sha256:6fad06aa02abb6fad9d3cc420416fe156b8cd0a31c34a5f06c057740e4f266eb",
+        "authority": "OFFICIAL"
+      }
+    },
+    {
+      "applies_from": {
+        "scheme": "dotted",
+        "lower": null,
+        "upper": "17",
+        "lower_inclusive": false,
+        "upper_inclusive": false
+      },
+      "applies_to": {
+        "scheme": "dotted",
+        "lower": "17",
+        "upper": null,
+        "lower_inclusive": true,
+        "upper_inclusive": false
+      },
+      "effect": "BREAKING",
+      "claim": "PostgreSQL 17 removes the old_snapshot_threshold server setting. Check that upgrade configuration no longer references it.",
+      "source": {
+        "url": "https://www.postgresql.org/docs/17/release-17.html#RELEASE-17-MIGRATION",
+        "title": "PostgreSQL 17 release notes, migration to version 17",
+        "reviewed_on": "2026-12-01",
+        "content_hash": "sha256:44d3ef75176ae5de5a66ba5fa2ce215fcc84e03e7098ee3e5688abda015b3a2e",
+        "authority": "OFFICIAL"
+      }
+    }
+  ]
+}
