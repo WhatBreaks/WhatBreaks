@@ -137,11 +137,12 @@ type CompatibilityFinding struct {
 	Source    *CompatibilitySourceReference `json:"source,omitempty"`
 }
 
-// CompatibilityResult reports evidence independently of the impact graph.
+// CompatibilityResult groups sourced findings and an optional upgrade risk report.
 type CompatibilityResult struct {
-	Status   string                 `json:"status"`
-	Findings []CompatibilityFinding `json:"findings"`
-	Reasons  []string               `json:"reasons"`
+	Status            string                 `json:"status"`
+	Findings          []CompatibilityFinding `json:"findings"`
+	Reasons           []string               `json:"reasons"`
+	UpgradeRiskReport string                 `json:"upgrade_risk_report,omitempty"`
 }
 
 // ImpactAnswer is the complete deterministic, explainable answer returned by the Answer Engine.

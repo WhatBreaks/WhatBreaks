@@ -461,9 +461,10 @@ func transformCompatibility(result *corev1.CompatibilityResult) *CompatibilityRe
 		findings = append(findings, finding)
 	}
 	return &CompatibilityResult{
-		Status:   strings.TrimPrefix(result.Status.String(), "COMPATIBILITY_STATUS_"),
-		Findings: findings,
-		Reasons:  copyStringSlice(result.Reasons),
+		Status:            strings.TrimPrefix(result.Status.String(), "COMPATIBILITY_STATUS_"),
+		Findings:          findings,
+		Reasons:           copyStringSlice(result.Reasons),
+		UpgradeRiskReport: result.UpgradeRiskReport,
 	}
 }
 

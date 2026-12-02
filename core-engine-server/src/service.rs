@@ -90,9 +90,10 @@ impl DiscoveryService for DiscoveryServiceImpl {
 // ---------------------------------------------------------------------------
 
 use std::collections::HashMap;
+use std::num::NonZeroUsize;
 use std::sync::RwLock;
 use wb_core_engine::answer::AnswerEngine;
-use wb_core_engine::{Evidence, Graph, ProvenanceStore};
+use wb_core_engine::{candidate_dependency_impact, Evidence, Graph, ProvenanceStore};
 use wb_core_proto::core_v1::answer_service_server::AnswerService;
 use wb_core_proto::core_v1::{
     AnalyzeImpactRequest, AnalyzeImpactResponse, InvalidateWorkspaceRequest,
@@ -102,6 +103,7 @@ use wb_core_proto::core_v1::{
 use crate::convert::{
     compatibility_result, impact_answer_to_proto, proto_to_answer_request, proto_to_diagnostic,
     proto_to_relationship, proto_to_relationship_evidence, proto_to_resource_identity,
+    proto_to_version_transition,
 };
 
 /// Tenant state encapsulating the authoritative Graph, ProvenanceStore, and Evidence.
@@ -206,7 +208,9 @@ impl AnswerService for AnswerServiceImpl {
         let ws_id = req.workspace_id.clone();
         let version_transition = req.version_transition.take();
         let domain_req = proto_to_answer_request(req)?;
-        let compatibility = version_transition.map(compatibility_result).transpose()?;
+        let version_transition = version_transition
+            .map(proto_to_version_transition)
+            .transpose()?;
 
         let tenants = self
             .tenants
@@ -230,7 +234,21 @@ impl AnswerService for AnswerServiceImpl {
             &domain_req,
         );
         let mut proto_resp = impact_answer_to_proto(answer);
-        proto_resp.compatibility = compatibility;
+        proto_resp.compatibility = version_transition
+            .map(|transition| {
+                compatibility_result(transition, |assessment| {
+                    let max_depth = NonZeroUsize::new(domain_req.max_depth)?;
+                    candidate_dependency_impact(
+                        assessment,
+                        &domain_req.target,
+                        max_depth,
+                        &tenant_state.graph,
+                        &tenant_state.provenance,
+                        &tenant_state.evidence,
+                    )
+                })
+            })
+            .transpose()?;
 
         let mut resp = Response::new(proto_resp);
         if let Ok(val) = self.instance_id.parse() {

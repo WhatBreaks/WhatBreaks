@@ -60,6 +60,12 @@ export function VersionCompatibility({
       ) : (
         <p>{message}</p>
       )}
+      {compatibility.upgrade_risk_report && (
+        <details className="upgrade-risk-report">
+          <summary>Upgrade risk report</summary>
+          <pre>{compatibility.upgrade_risk_report}</pre>
+        </details>
+      )}
     </section>
   );
 }

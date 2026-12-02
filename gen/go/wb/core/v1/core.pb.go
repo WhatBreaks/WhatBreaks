@@ -2167,12 +2167,14 @@ func (x *CompatibilityFinding) GetSource() *CompatibilitySourceReference {
 
 // Compatibility claims are separate from inferred dependency paths.
 type CompatibilityResult struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Status        CompatibilityStatus     `protobuf:"varint,1,opt,name=status,proto3,enum=wb.core.v1.CompatibilityStatus" json:"status,omitempty"`
-	Findings      []*CompatibilityFinding `protobuf:"bytes,2,rep,name=findings,proto3" json:"findings,omitempty"`
-	Reasons       []string                `protobuf:"bytes,3,rep,name=reasons,proto3" json:"reasons,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState  `protogen:"open.v1"`
+	Status   CompatibilityStatus     `protobuf:"varint,1,opt,name=status,proto3,enum=wb.core.v1.CompatibilityStatus" json:"status,omitempty"`
+	Findings []*CompatibilityFinding `protobuf:"bytes,2,rep,name=findings,proto3" json:"findings,omitempty"`
+	Reasons  []string                `protobuf:"bytes,3,rep,name=reasons,proto3" json:"reasons,omitempty"`
+	// Plain text report for a supported component. Empty when no knowledge pack exists.
+	UpgradeRiskReport string `protobuf:"bytes,4,opt,name=upgrade_risk_report,json=upgradeRiskReport,proto3" json:"upgrade_risk_report,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CompatibilityResult) Reset() {
@@ -2224,6 +2226,13 @@ func (x *CompatibilityResult) GetReasons() []string {
 		return x.Reasons
 	}
 	return nil
+}
+
+func (x *CompatibilityResult) GetUpgradeRiskReport() string {
+	if x != nil {
+		return x.UpgradeRiskReport
+	}
+	return ""
 }
 
 // Response from AnswerEngine containing structured, explainable impact facts.
@@ -2792,11 +2801,12 @@ const file_wb_core_v1_core_proto_rawDesc = "" +
 	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x127\n" +
 	"\x06effect\x18\x02 \x01(\x0e2\x1f.wb.core.v1.CompatibilityEffectR\x06effect\x12\x14\n" +
 	"\x05claim\x18\x03 \x01(\tR\x05claim\x12@\n" +
-	"\x06source\x18\x04 \x01(\v2(.wb.core.v1.CompatibilitySourceReferenceR\x06source\"\xa6\x01\n" +
+	"\x06source\x18\x04 \x01(\v2(.wb.core.v1.CompatibilitySourceReferenceR\x06source\"\xd6\x01\n" +
 	"\x13CompatibilityResult\x127\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1f.wb.core.v1.CompatibilityStatusR\x06status\x12<\n" +
 	"\bfindings\x18\x02 \x03(\v2 .wb.core.v1.CompatibilityFindingR\bfindings\x12\x18\n" +
-	"\areasons\x18\x03 \x03(\tR\areasons\"\xf2\x05\n" +
+	"\areasons\x18\x03 \x03(\tR\areasons\x12.\n" +
+	"\x13upgrade_risk_report\x18\x04 \x01(\tR\x11upgradeRiskReport\"\xf2\x05\n" +
 	"\x15AnalyzeImpactResponse\x124\n" +
 	"\x06target\x18\x01 \x01(\v2\x1c.wb.core.v1.ResourceIdentityR\x06target\x123\n" +
 	"\asummary\x18\x02 \x01(\v2\x19.wb.core.v1.ImpactSummaryR\asummary\x12K\n" +

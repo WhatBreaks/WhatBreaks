@@ -408,6 +408,8 @@ message CompatibilityResult {
   CompatibilityStatus status = 1;
   repeated CompatibilityFinding findings = 2;
   repeated string reasons = 3;
+  // Plain text report for a supported component. Empty when no knowledge pack exists.
+  string upgrade_risk_report = 4;
 }
 
 // Response from AnswerEngine containing structured, explainable impact facts.
