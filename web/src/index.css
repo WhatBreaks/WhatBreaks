@@ -1214,3 +1214,16 @@ body {
     opacity: 1;
   }
 }
+
+.upgrade-risk-report {
+  margin-top: 0.75rem;
+}
+
+.upgrade-risk-report summary {
+  cursor: pointer;
+}
+
+.upgrade-risk-report pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -192,6 +192,10 @@ async fn test_rpc_assesses_version_evidence_separately_from_resource_impact() {
         proto::CompatibilityStatus::FindingsFound
     );
     assert!(compatibility.reasons.is_empty());
+    assert!(compatibility
+        .upgrade_risk_report
+        .contains("promote_trigger_file"));
+    assert!(compatibility.upgrade_risk_report.contains("Topology gap"));
     let breaking = compatibility
         .findings
         .iter()
@@ -250,6 +254,13 @@ async fn test_rpc_assesses_version_evidence_separately_from_resource_impact() {
         assert_eq!(response.status(), status);
         assert!(response.findings.is_empty());
         assert_eq!(response.reasons, [reason]);
+        if status == proto::CompatibilityStatus::NoPackForComponent {
+            assert!(response.upgrade_risk_report.is_empty());
+        } else {
+            assert!(response
+                .upgrade_risk_report
+                .contains("Overall upgrade safety remains uncertain"));
+        }
     }
 }
 

@@ -278,7 +278,8 @@ use wb_core_engine::knowledge_pack::{load_knowledge_pack, KUBERNETES_PACK, POSTG
 use wb_core_engine::traversal::TraversalDirection;
 use wb_core_engine::{
     analyze_version_compatibility, CompatibilityAssessmentReason, DottedNumericOrdering,
-    ImpactedResource, VersionRef, VersionTransition,
+    ImpactedResource, UpgradeRiskReport, VersionCompatibilityAssessment, VersionRef,
+    VersionTransition,
 };
 
 /// Convert a protobuf `AnalyzeImpactRequest` into the domain `AnswerRequest`.
@@ -340,10 +341,10 @@ pub fn proto_to_answer_request(p: proto::AnalyzeImpactRequest) -> Result<AnswerR
     Ok(answer_req)
 }
 
-/// Assess optional compatibility evidence without modifying the resource-level answer.
-pub fn compatibility_result(
+/// Validate and normalize the optional version transition before looking up the workspace.
+pub fn proto_to_version_transition(
     input: proto::VersionTransition,
-) -> Result<proto::CompatibilityResult, Status> {
+) -> Result<VersionTransition, Status> {
     let component = input.component.trim();
     let scheme = input.scheme.trim();
     if component.is_empty() || scheme.is_empty() {
@@ -352,17 +353,6 @@ pub fn compatibility_result(
         ));
     }
 
-    let pack = match component {
-        "postgresql" => POSTGRESQL_PACK,
-        "kubernetes" => KUBERNETES_PACK,
-        _ => {
-            return Ok(proto::CompatibilityResult {
-                status: proto::CompatibilityStatus::NoPackForComponent as i32,
-                findings: Vec::new(),
-                reasons: vec!["NO_PACK_FOR_COMPONENT".into()],
-            });
-        }
-    };
     let version = |raw: &str| {
         if raw.trim().is_empty() {
             VersionRef::unknown(scheme)
@@ -370,15 +360,37 @@ pub fn compatibility_result(
             VersionRef::known(scheme, raw.trim())
         }
     };
-    let transition = VersionTransition::new(
+    Ok(VersionTransition::new(
         component,
         version(&input.from_version),
         version(&input.to_version),
-    );
+    ))
+}
+
+/// Assess compatibility and render its upgrade report, separate from the resource-level answer.
+pub fn compatibility_result(
+    transition: VersionTransition,
+    dependency_impact: impl FnOnce(&VersionCompatibilityAssessment<'_>) -> Option<ImpactAnswer>,
+) -> Result<proto::CompatibilityResult, Status> {
+    let pack = match transition.component.as_str() {
+        "postgresql" => POSTGRESQL_PACK,
+        "kubernetes" => KUBERNETES_PACK,
+        _ => {
+            return Ok(proto::CompatibilityResult {
+                status: proto::CompatibilityStatus::NoPackForComponent as i32,
+                findings: Vec::new(),
+                reasons: vec!["NO_PACK_FOR_COMPONENT".into()],
+                upgrade_risk_report: String::new(),
+            });
+        }
+    };
     let claims = load_knowledge_pack(pack).map_err(|error| {
         Status::internal(format!("invalid embedded compatibility data: {error}"))
     })?;
     let assessment = analyze_version_compatibility(&transition, &claims, &DottedNumericOrdering);
+    let impact = dependency_impact(&assessment);
+    let upgrade_risk_report =
+        UpgradeRiskReport::new(&transition, &assessment, impact.as_ref()).to_string();
     let findings: Vec<_> = assessment
         .breaking_claims
         .into_iter()
@@ -406,6 +418,7 @@ pub fn compatibility_result(
         status: status as i32,
         findings,
         reasons,
+        upgrade_risk_report,
     })
 }
 

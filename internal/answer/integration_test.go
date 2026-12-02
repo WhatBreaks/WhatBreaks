@@ -422,6 +422,13 @@ func TestIntegration_VersionCompatibilityThroughHTTP(t *testing.T) {
 				t.Fatalf("expected status %s, got %s", tc.wantStatus, result.Status)
 			}
 			if tc.wantStatus != "FINDINGS_FOUND" {
+				if tc.wantStatus == "NO_PACK_FOR_COMPONENT" && result.UpgradeRiskReport != "" {
+					t.Error("a missing knowledge pack should not produce a risk report")
+				}
+				if tc.wantStatus == "NO_FINDINGS" &&
+					!strings.Contains(result.UpgradeRiskReport, "Overall upgrade safety remains uncertain") {
+					t.Errorf("expected an explicit uncertainty in the risk report, got %q", result.UpgradeRiskReport)
+				}
 				if result.Findings == nil || len(result.Findings) != 0 || len(result.Reasons) == 0 {
 					t.Fatalf("expected an empty findings array and a reason, got %+v", result)
 				}
@@ -433,6 +440,11 @@ func TestIntegration_VersionCompatibilityThroughHTTP(t *testing.T) {
 
 			if len(result.Findings) != 1 {
 				t.Fatalf("expected one compatibility finding, got %d", len(result.Findings))
+			}
+			for _, want := range []string{"promote_trigger_file", "Possible dependents", "Path:", "Severity: unknown"} {
+				if !strings.Contains(result.UpgradeRiskReport, want) {
+					t.Errorf("expected %q in the upgrade risk report, got %q", want, result.UpgradeRiskReport)
+				}
 			}
 			finding := result.Findings[0]
 			if finding.Component != "postgresql" || finding.Effect != "BREAKING" || !strings.Contains(finding.Claim, "promote_trigger_file") {

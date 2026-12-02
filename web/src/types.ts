@@ -131,6 +131,7 @@ export interface CompatibilityResult {
   status: "FINDINGS_FOUND" | "NO_FINDINGS" | "NO_PACK_FOR_COMPONENT" | "UNSPECIFIED";
   findings: CompatibilityFinding[];
   reasons: string[];
+  upgrade_risk_report?: string;
 }
 
 export interface ImpactRequest {

@@ -71,7 +71,7 @@ Click **"Analyze Impact"**. The Rust Core Engine executes an in-memory graph tra
 
 ## 3. Interpreting Impact Results
 
-If you entered a version transition, **Version compatibility** shows each finding's effect, claim, and source link. **No compatibility data for this component** means the engine has no knowledge pack for that component. A known pack can also return **No applicable compatibility findings for this transition**. See [compatibility knowledge packs](compatibility-knowledge-packs.md) for the evidence covered.
+If you entered a version transition, **Version compatibility** shows each finding's effect, claim, and source link. **No compatibility data for this component** means the engine has no knowledge pack for that component. A known pack can also return **No applicable compatibility findings for this transition**. See [compatibility knowledge packs](compatibility-knowledge-packs.md) for the evidence covered. Open **Upgrade risk report** to see validation guidance and any possible dependents associated with a reported breaking claim.
 
 The analysis response is divided into clear factual sections:
 

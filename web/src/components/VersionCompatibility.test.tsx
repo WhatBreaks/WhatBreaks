@@ -80,3 +80,16 @@ test("asks for both versions when a version is unknown", () => {
   });
   assert.match(html, /Enter both versions to check compatibility/);
 });
+
+test("shows the optional upgrade risk report as plain text", () => {
+  const html = renderCompatibility({
+    status: "FINDINGS_FOUND",
+    findings: [breaking],
+    reasons: [],
+    upgrade_risk_report: "Possible dependents of <database>\n- report-consumer (1 hops)",
+  });
+  assert.match(html, /<summary>Upgrade risk report<\/summary>/);
+  assert.match(html, /Possible dependents of &lt;database&gt;/);
+  assert.match(html, /report-consumer/);
+  assert.doesNotMatch(html, /<database>/);
+});
