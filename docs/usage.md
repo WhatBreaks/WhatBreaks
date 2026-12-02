@@ -63,11 +63,15 @@ WhatBreaks provides four change operations with deterministic propagation polici
 - **Optional Details**: Enter freeform notes (e.g. `"scaling down for maintenance"`).
 
 ### Step 4: Run the Analysis
+To check an upgrade, fill in **Component**, **From version**, and **To version** under **Version transition (optional)**. For PostgreSQL, enter `postgresql`, `15.8`, and `16.1`. Leave the version fields blank for a graph-only impact analysis.
+
 Click **"Analyze Impact"**. The Rust Core Engine executes an in-memory graph traversal and returns deterministic results in milliseconds.
 
 ---
 
 ## 3. Interpreting Impact Results
+
+If you entered a version transition, **Version compatibility** shows each finding's effect, claim, and source link. **No compatibility data for this component** means the engine has no knowledge pack for that component. A known pack can also return **No applicable compatibility findings for this transition**. See [compatibility knowledge packs](compatibility-knowledge-packs.md) for the evidence covered.
 
 The analysis response is divided into clear factual sections:
 

@@ -203,7 +203,7 @@ Here is a practical walkthrough of investigating a proposed infrastructure chang
    - **Operation**: Select `DELETE`.
    - **Direction**: Choose `Incoming (Dependents / Callers)` to discover what components rely on this service.
    - **Max Depth**: Set to `3`.
-4. **Click "Analyze DELETE Impact"**: The Core Engine evaluates the graph and returns:
+4. **Click "Analyze Impact"**: The Core Engine evaluates the graph and returns:
    - **Summary**: `Total Impacted: 2, Direct: 1, Indirect: 1, Max Depth: 2`.
    - **Impacted Resources**:
      - Direct: `order-ingress` (Ingress routing target will be deleted).
@@ -213,6 +213,8 @@ Here is a practical walkthrough of investigating a proposed infrastructure chang
    - **Assumptions**: Transparently notes that callers are assumed to require synchronous service reachability.
 5. **Interpret the Findings**:
    WhatBreaks identifies **potential** effects, not guaranteed outages. While `order-ingress` will fail to route traffic, upstream callers with circuit breakers or retry policies may absorb transient failures.
+
+For a component upgrade, enter the component name and both versions under **Version transition (optional)**. The **Version compatibility** section shows evidence and source links for findings. See the [Investigate walkthrough](docs/usage.md#step-4-run-the-analysis).
 
 ---
 
