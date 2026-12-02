@@ -359,6 +359,94 @@ func TestIntegration_ActualImpactAnswerReturnedThroughHTTP(t *testing.T) {
 	}
 }
 
+func TestIntegration_VersionCompatibilityThroughHTTP(t *testing.T) {
+	svc := answer.NewService(startFixtureServer(t), nil)
+	handler := answer.NewHandler(svc)
+
+	for _, tc := range []struct {
+		name       string
+		transition string
+		wantStatus string
+	}{
+		{name: "omitted"},
+		{name: "null", transition: `,"version_transition":null`},
+		{
+			name:       "evidence with default scheme",
+			transition: `,"version_transition":{"component":"postgresql","from_version":"15.8","to_version":"16.1"}`,
+			wantStatus: "FINDINGS_FOUND",
+		},
+		{
+			name:       "missing pack",
+			transition: `,"version_transition":{"component":"unknown-component","scheme":"dotted","from_version":"1","to_version":"2"}`,
+			wantStatus: "NO_PACK_FOR_COMPONENT",
+		},
+		{
+			name:       "no applicable findings",
+			transition: `,"version_transition":{"component":"postgresql","scheme":"dotted","from_version":"15.7","to_version":"15.8"}`,
+			wantStatus: "NO_FINDINGS",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			payload := `{"target":{"provider":"kubernetes","resource_type":"service",
+				"provider_id":"cluster-1/default/payments-api"},"direction":"incoming","max_depth":5` +
+				tc.transition + "}"
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/impact", strings.NewReader(payload))
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", res.Code, res.Body.String())
+			}
+
+			var response struct {
+				Summary       answer.ImpactSummary `json:"summary"`
+				Compatibility json.RawMessage      `json:"compatibility"`
+			}
+			if err := json.Unmarshal(res.Body.Bytes(), &response); err != nil {
+				t.Fatal(err)
+			}
+			if response.Summary.ImpactedCount != 2 {
+				t.Errorf("expected unchanged impact count of 2, got %d", response.Summary.ImpactedCount)
+			}
+			if tc.wantStatus == "" {
+				if response.Compatibility != nil {
+					t.Errorf("expected compatibility to be omitted, got %s", response.Compatibility)
+				}
+				return
+			}
+
+			var result answer.CompatibilityResult
+			if err := json.Unmarshal(response.Compatibility, &result); err != nil {
+				t.Fatal(err)
+			}
+			if result.Status != tc.wantStatus {
+				t.Fatalf("expected status %s, got %s", tc.wantStatus, result.Status)
+			}
+			if tc.wantStatus != "FINDINGS_FOUND" {
+				if result.Findings == nil || len(result.Findings) != 0 || len(result.Reasons) == 0 {
+					t.Fatalf("expected an empty findings array and a reason, got %+v", result)
+				}
+				if tc.wantStatus == "NO_PACK_FOR_COMPONENT" && result.Reasons[0] != "NO_PACK_FOR_COMPONENT" {
+					t.Errorf("unexpected missing-pack reason: %v", result.Reasons)
+				}
+				return
+			}
+
+			if len(result.Findings) != 1 {
+				t.Fatalf("expected one compatibility finding, got %d", len(result.Findings))
+			}
+			finding := result.Findings[0]
+			if finding.Component != "postgresql" || finding.Effect != "BREAKING" || !strings.Contains(finding.Claim, "promote_trigger_file") {
+				t.Errorf("unexpected finding: %+v", finding)
+			}
+			if finding.Source == nil || finding.Source.Authority != "OFFICIAL" ||
+				!strings.Contains(finding.Source.URL, "/docs/16/") || finding.Source.Title == "" ||
+				finding.Source.ReviewedOn == "" || finding.Source.ContentHash == "" {
+				t.Errorf("incomplete finding source: %+v", finding.Source)
+			}
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Test 24: evidence/provenance survives the boundary
 // ---------------------------------------------------------------------------
