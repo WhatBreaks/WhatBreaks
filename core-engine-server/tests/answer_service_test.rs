@@ -196,6 +196,11 @@ async fn test_rpc_assesses_version_evidence_separately_from_resource_impact() {
         .upgrade_risk_report
         .contains("promote_trigger_file"));
     assert!(compatibility.upgrade_risk_report.contains("Topology gap"));
+    let risk = compatibility.upgrade_risk.as_ref().unwrap();
+    assert_eq!(risk.severity(), proto::UpgradeRiskSeverity::Unknown);
+    assert_eq!(risk.confidence(), proto::UpgradeRiskConfidence::Verified);
+    assert!(risk.affected_resource_paths.is_empty());
+    assert!(!risk.dependency_completeness.as_ref().unwrap().is_complete);
     let breaking = compatibility
         .findings
         .iter()
@@ -256,10 +261,16 @@ async fn test_rpc_assesses_version_evidence_separately_from_resource_impact() {
         assert_eq!(response.reasons, [reason]);
         if status == proto::CompatibilityStatus::NoPackForComponent {
             assert!(response.upgrade_risk_report.is_empty());
+            assert!(response.upgrade_risk.is_none());
         } else {
             assert!(response
                 .upgrade_risk_report
                 .contains("Overall upgrade safety remains uncertain"));
+            let risk = response.upgrade_risk.unwrap();
+            assert_eq!(risk.severity(), proto::UpgradeRiskSeverity::Unknown);
+            assert_eq!(risk.confidence(), proto::UpgradeRiskConfidence::Unknown);
+            assert!(risk.affected_resource_paths.is_empty());
+            assert!(risk.dependency_completeness.is_none());
         }
     }
 }

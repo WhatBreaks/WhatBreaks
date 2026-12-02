@@ -402,6 +402,119 @@ func (CompatibilitySourceAuthority) EnumDescriptor() ([]byte, []int) {
 	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{6}
 }
 
+type UpgradeRiskSeverity int32
+
+const (
+	UpgradeRiskSeverity_UPGRADE_RISK_SEVERITY_UNSPECIFIED UpgradeRiskSeverity = 0
+	UpgradeRiskSeverity_UPGRADE_RISK_SEVERITY_UNKNOWN     UpgradeRiskSeverity = 1
+	UpgradeRiskSeverity_UPGRADE_RISK_SEVERITY_LOW         UpgradeRiskSeverity = 2
+	UpgradeRiskSeverity_UPGRADE_RISK_SEVERITY_MEDIUM      UpgradeRiskSeverity = 3
+	UpgradeRiskSeverity_UPGRADE_RISK_SEVERITY_HIGH        UpgradeRiskSeverity = 4
+	UpgradeRiskSeverity_UPGRADE_RISK_SEVERITY_CRITICAL    UpgradeRiskSeverity = 5
+)
+
+// Enum value maps for UpgradeRiskSeverity.
+var (
+	UpgradeRiskSeverity_name = map[int32]string{
+		0: "UPGRADE_RISK_SEVERITY_UNSPECIFIED",
+		1: "UPGRADE_RISK_SEVERITY_UNKNOWN",
+		2: "UPGRADE_RISK_SEVERITY_LOW",
+		3: "UPGRADE_RISK_SEVERITY_MEDIUM",
+		4: "UPGRADE_RISK_SEVERITY_HIGH",
+		5: "UPGRADE_RISK_SEVERITY_CRITICAL",
+	}
+	UpgradeRiskSeverity_value = map[string]int32{
+		"UPGRADE_RISK_SEVERITY_UNSPECIFIED": 0,
+		"UPGRADE_RISK_SEVERITY_UNKNOWN":     1,
+		"UPGRADE_RISK_SEVERITY_LOW":         2,
+		"UPGRADE_RISK_SEVERITY_MEDIUM":      3,
+		"UPGRADE_RISK_SEVERITY_HIGH":        4,
+		"UPGRADE_RISK_SEVERITY_CRITICAL":    5,
+	}
+)
+
+func (x UpgradeRiskSeverity) Enum() *UpgradeRiskSeverity {
+	p := new(UpgradeRiskSeverity)
+	*p = x
+	return p
+}
+
+func (x UpgradeRiskSeverity) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpgradeRiskSeverity) Descriptor() protoreflect.EnumDescriptor {
+	return file_wb_core_v1_core_proto_enumTypes[7].Descriptor()
+}
+
+func (UpgradeRiskSeverity) Type() protoreflect.EnumType {
+	return &file_wb_core_v1_core_proto_enumTypes[7]
+}
+
+func (x UpgradeRiskSeverity) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpgradeRiskSeverity.Descriptor instead.
+func (UpgradeRiskSeverity) EnumDescriptor() ([]byte, []int) {
+	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{7}
+}
+
+type UpgradeRiskConfidence int32
+
+const (
+	UpgradeRiskConfidence_UPGRADE_RISK_CONFIDENCE_UNSPECIFIED UpgradeRiskConfidence = 0
+	UpgradeRiskConfidence_UPGRADE_RISK_CONFIDENCE_UNKNOWN     UpgradeRiskConfidence = 1
+	UpgradeRiskConfidence_UPGRADE_RISK_CONFIDENCE_VERIFIED    UpgradeRiskConfidence = 2
+	UpgradeRiskConfidence_UPGRADE_RISK_CONFIDENCE_INFERRED    UpgradeRiskConfidence = 3
+	UpgradeRiskConfidence_UPGRADE_RISK_CONFIDENCE_CONFLICTING UpgradeRiskConfidence = 4
+)
+
+// Enum value maps for UpgradeRiskConfidence.
+var (
+	UpgradeRiskConfidence_name = map[int32]string{
+		0: "UPGRADE_RISK_CONFIDENCE_UNSPECIFIED",
+		1: "UPGRADE_RISK_CONFIDENCE_UNKNOWN",
+		2: "UPGRADE_RISK_CONFIDENCE_VERIFIED",
+		3: "UPGRADE_RISK_CONFIDENCE_INFERRED",
+		4: "UPGRADE_RISK_CONFIDENCE_CONFLICTING",
+	}
+	UpgradeRiskConfidence_value = map[string]int32{
+		"UPGRADE_RISK_CONFIDENCE_UNSPECIFIED": 0,
+		"UPGRADE_RISK_CONFIDENCE_UNKNOWN":     1,
+		"UPGRADE_RISK_CONFIDENCE_VERIFIED":    2,
+		"UPGRADE_RISK_CONFIDENCE_INFERRED":    3,
+		"UPGRADE_RISK_CONFIDENCE_CONFLICTING": 4,
+	}
+)
+
+func (x UpgradeRiskConfidence) Enum() *UpgradeRiskConfidence {
+	p := new(UpgradeRiskConfidence)
+	*p = x
+	return p
+}
+
+func (x UpgradeRiskConfidence) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpgradeRiskConfidence) Descriptor() protoreflect.EnumDescriptor {
+	return file_wb_core_v1_core_proto_enumTypes[8].Descriptor()
+}
+
+func (UpgradeRiskConfidence) Type() protoreflect.EnumType {
+	return &file_wb_core_v1_core_proto_enumTypes[8]
+}
+
+func (x UpgradeRiskConfidence) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpgradeRiskConfidence.Descriptor instead.
+func (UpgradeRiskConfidence) EnumDescriptor() ([]byte, []int) {
+	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{8}
+}
+
 // ---------------------------------------------------------------------------
 // ResourceIdentity
 //
@@ -2172,7 +2285,8 @@ type CompatibilityResult struct {
 	Findings []*CompatibilityFinding `protobuf:"bytes,2,rep,name=findings,proto3" json:"findings,omitempty"`
 	Reasons  []string                `protobuf:"bytes,3,rep,name=reasons,proto3" json:"reasons,omitempty"`
 	// Plain text report for a supported component. Empty when no knowledge pack exists.
-	UpgradeRiskReport string `protobuf:"bytes,4,opt,name=upgrade_risk_report,json=upgradeRiskReport,proto3" json:"upgrade_risk_report,omitempty"`
+	UpgradeRiskReport string              `protobuf:"bytes,4,opt,name=upgrade_risk_report,json=upgradeRiskReport,proto3" json:"upgrade_risk_report,omitempty"`
+	UpgradeRisk       *UpgradeRiskDetails `protobuf:"bytes,5,opt,name=upgrade_risk,json=upgradeRisk,proto3" json:"upgrade_risk,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -2235,6 +2349,81 @@ func (x *CompatibilityResult) GetUpgradeRiskReport() string {
 	return ""
 }
 
+func (x *CompatibilityResult) GetUpgradeRisk() *UpgradeRiskDetails {
+	if x != nil {
+		return x.UpgradeRisk
+	}
+	return nil
+}
+
+type UpgradeRiskDetails struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Severity               UpgradeRiskSeverity    `protobuf:"varint,1,opt,name=severity,proto3,enum=wb.core.v1.UpgradeRiskSeverity" json:"severity,omitempty"`
+	Confidence             UpgradeRiskConfidence  `protobuf:"varint,2,opt,name=confidence,proto3,enum=wb.core.v1.UpgradeRiskConfidence" json:"confidence,omitempty"`
+	AffectedResourcePaths  []*ImpactPath          `protobuf:"bytes,3,rep,name=affected_resource_paths,json=affectedResourcePaths,proto3" json:"affected_resource_paths,omitempty"`
+	DependencyCompleteness *AnalysisCompleteness  `protobuf:"bytes,4,opt,name=dependency_completeness,json=dependencyCompleteness,proto3" json:"dependency_completeness,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *UpgradeRiskDetails) Reset() {
+	*x = UpgradeRiskDetails{}
+	mi := &file_wb_core_v1_core_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpgradeRiskDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpgradeRiskDetails) ProtoMessage() {}
+
+func (x *UpgradeRiskDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_wb_core_v1_core_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpgradeRiskDetails.ProtoReflect.Descriptor instead.
+func (*UpgradeRiskDetails) Descriptor() ([]byte, []int) {
+	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *UpgradeRiskDetails) GetSeverity() UpgradeRiskSeverity {
+	if x != nil {
+		return x.Severity
+	}
+	return UpgradeRiskSeverity_UPGRADE_RISK_SEVERITY_UNSPECIFIED
+}
+
+func (x *UpgradeRiskDetails) GetConfidence() UpgradeRiskConfidence {
+	if x != nil {
+		return x.Confidence
+	}
+	return UpgradeRiskConfidence_UPGRADE_RISK_CONFIDENCE_UNSPECIFIED
+}
+
+func (x *UpgradeRiskDetails) GetAffectedResourcePaths() []*ImpactPath {
+	if x != nil {
+		return x.AffectedResourcePaths
+	}
+	return nil
+}
+
+func (x *UpgradeRiskDetails) GetDependencyCompleteness() *AnalysisCompleteness {
+	if x != nil {
+		return x.DependencyCompleteness
+	}
+	return nil
+}
+
 // Response from AnswerEngine containing structured, explainable impact facts.
 type AnalyzeImpactResponse struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
@@ -2255,7 +2444,7 @@ type AnalyzeImpactResponse struct {
 
 func (x *AnalyzeImpactResponse) Reset() {
 	*x = AnalyzeImpactResponse{}
-	mi := &file_wb_core_v1_core_proto_msgTypes[26]
+	mi := &file_wb_core_v1_core_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2267,7 +2456,7 @@ func (x *AnalyzeImpactResponse) String() string {
 func (*AnalyzeImpactResponse) ProtoMessage() {}
 
 func (x *AnalyzeImpactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wb_core_v1_core_proto_msgTypes[26]
+	mi := &file_wb_core_v1_core_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2280,7 +2469,7 @@ func (x *AnalyzeImpactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyzeImpactResponse.ProtoReflect.Descriptor instead.
 func (*AnalyzeImpactResponse) Descriptor() ([]byte, []int) {
-	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{26}
+	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *AnalyzeImpactResponse) GetTarget() *ResourceIdentity {
@@ -2371,7 +2560,7 @@ type RelationshipEvidence struct {
 
 func (x *RelationshipEvidence) Reset() {
 	*x = RelationshipEvidence{}
-	mi := &file_wb_core_v1_core_proto_msgTypes[27]
+	mi := &file_wb_core_v1_core_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2383,7 +2572,7 @@ func (x *RelationshipEvidence) String() string {
 func (*RelationshipEvidence) ProtoMessage() {}
 
 func (x *RelationshipEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_wb_core_v1_core_proto_msgTypes[27]
+	mi := &file_wb_core_v1_core_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2396,7 +2585,7 @@ func (x *RelationshipEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelationshipEvidence.ProtoReflect.Descriptor instead.
 func (*RelationshipEvidence) Descriptor() ([]byte, []int) {
-	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{27}
+	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RelationshipEvidence) GetRelationship() *Relationship {
@@ -2434,7 +2623,7 @@ type LoadStateRequest struct {
 
 func (x *LoadStateRequest) Reset() {
 	*x = LoadStateRequest{}
-	mi := &file_wb_core_v1_core_proto_msgTypes[28]
+	mi := &file_wb_core_v1_core_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2446,7 +2635,7 @@ func (x *LoadStateRequest) String() string {
 func (*LoadStateRequest) ProtoMessage() {}
 
 func (x *LoadStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wb_core_v1_core_proto_msgTypes[28]
+	mi := &file_wb_core_v1_core_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2459,7 +2648,7 @@ func (x *LoadStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadStateRequest.ProtoReflect.Descriptor instead.
 func (*LoadStateRequest) Descriptor() ([]byte, []int) {
-	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{28}
+	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *LoadStateRequest) GetWorkspaceId() string {
@@ -2517,7 +2706,7 @@ type LoadStateResponse struct {
 
 func (x *LoadStateResponse) Reset() {
 	*x = LoadStateResponse{}
-	mi := &file_wb_core_v1_core_proto_msgTypes[29]
+	mi := &file_wb_core_v1_core_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2529,7 +2718,7 @@ func (x *LoadStateResponse) String() string {
 func (*LoadStateResponse) ProtoMessage() {}
 
 func (x *LoadStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wb_core_v1_core_proto_msgTypes[29]
+	mi := &file_wb_core_v1_core_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2542,7 +2731,7 @@ func (x *LoadStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadStateResponse.ProtoReflect.Descriptor instead.
 func (*LoadStateResponse) Descriptor() ([]byte, []int) {
-	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{29}
+	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *LoadStateResponse) GetWorkspaceId() string {
@@ -2583,7 +2772,7 @@ type InvalidateWorkspaceRequest struct {
 
 func (x *InvalidateWorkspaceRequest) Reset() {
 	*x = InvalidateWorkspaceRequest{}
-	mi := &file_wb_core_v1_core_proto_msgTypes[30]
+	mi := &file_wb_core_v1_core_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2595,7 +2784,7 @@ func (x *InvalidateWorkspaceRequest) String() string {
 func (*InvalidateWorkspaceRequest) ProtoMessage() {}
 
 func (x *InvalidateWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wb_core_v1_core_proto_msgTypes[30]
+	mi := &file_wb_core_v1_core_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2608,7 +2797,7 @@ func (x *InvalidateWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvalidateWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*InvalidateWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{30}
+	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *InvalidateWorkspaceRequest) GetWorkspaceId() string {
@@ -2629,7 +2818,7 @@ type InvalidateWorkspaceResponse struct {
 
 func (x *InvalidateWorkspaceResponse) Reset() {
 	*x = InvalidateWorkspaceResponse{}
-	mi := &file_wb_core_v1_core_proto_msgTypes[31]
+	mi := &file_wb_core_v1_core_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2641,7 +2830,7 @@ func (x *InvalidateWorkspaceResponse) String() string {
 func (*InvalidateWorkspaceResponse) ProtoMessage() {}
 
 func (x *InvalidateWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wb_core_v1_core_proto_msgTypes[31]
+	mi := &file_wb_core_v1_core_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2654,7 +2843,7 @@ func (x *InvalidateWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvalidateWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*InvalidateWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{31}
+	return file_wb_core_v1_core_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *InvalidateWorkspaceResponse) GetWorkspaceId() string {
@@ -2801,12 +2990,20 @@ const file_wb_core_v1_core_proto_rawDesc = "" +
 	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x127\n" +
 	"\x06effect\x18\x02 \x01(\x0e2\x1f.wb.core.v1.CompatibilityEffectR\x06effect\x12\x14\n" +
 	"\x05claim\x18\x03 \x01(\tR\x05claim\x12@\n" +
-	"\x06source\x18\x04 \x01(\v2(.wb.core.v1.CompatibilitySourceReferenceR\x06source\"\xd6\x01\n" +
+	"\x06source\x18\x04 \x01(\v2(.wb.core.v1.CompatibilitySourceReferenceR\x06source\"\x99\x02\n" +
 	"\x13CompatibilityResult\x127\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1f.wb.core.v1.CompatibilityStatusR\x06status\x12<\n" +
 	"\bfindings\x18\x02 \x03(\v2 .wb.core.v1.CompatibilityFindingR\bfindings\x12\x18\n" +
 	"\areasons\x18\x03 \x03(\tR\areasons\x12.\n" +
-	"\x13upgrade_risk_report\x18\x04 \x01(\tR\x11upgradeRiskReport\"\xf2\x05\n" +
+	"\x13upgrade_risk_report\x18\x04 \x01(\tR\x11upgradeRiskReport\x12A\n" +
+	"\fupgrade_risk\x18\x05 \x01(\v2\x1e.wb.core.v1.UpgradeRiskDetailsR\vupgradeRisk\"\xbf\x02\n" +
+	"\x12UpgradeRiskDetails\x12;\n" +
+	"\bseverity\x18\x01 \x01(\x0e2\x1f.wb.core.v1.UpgradeRiskSeverityR\bseverity\x12A\n" +
+	"\n" +
+	"confidence\x18\x02 \x01(\x0e2!.wb.core.v1.UpgradeRiskConfidenceR\n" +
+	"confidence\x12N\n" +
+	"\x17affected_resource_paths\x18\x03 \x03(\v2\x16.wb.core.v1.ImpactPathR\x15affectedResourcePaths\x12Y\n" +
+	"\x17dependency_completeness\x18\x04 \x01(\v2 .wb.core.v1.AnalysisCompletenessR\x16dependencyCompleteness\"\xf2\x05\n" +
 	"\x15AnalyzeImpactResponse\x124\n" +
 	"\x06target\x18\x01 \x01(\v2\x1c.wb.core.v1.ResourceIdentityR\x06target\x123\n" +
 	"\asummary\x18\x02 \x01(\v2\x19.wb.core.v1.ImpactSummaryR\asummary\x12K\n" +
@@ -2875,7 +3072,20 @@ const file_wb_core_v1_core_proto_rawDesc = "" +
 	"\x1cCompatibilitySourceAuthority\x12.\n" +
 	"*COMPATIBILITY_SOURCE_AUTHORITY_UNSPECIFIED\x10\x00\x12+\n" +
 	"'COMPATIBILITY_SOURCE_AUTHORITY_OFFICIAL\x10\x01\x12,\n" +
-	"(COMPATIBILITY_SOURCE_AUTHORITY_COMMUNITY\x10\x022e\n" +
+	"(COMPATIBILITY_SOURCE_AUTHORITY_COMMUNITY\x10\x02*\xe4\x01\n" +
+	"\x13UpgradeRiskSeverity\x12%\n" +
+	"!UPGRADE_RISK_SEVERITY_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dUPGRADE_RISK_SEVERITY_UNKNOWN\x10\x01\x12\x1d\n" +
+	"\x19UPGRADE_RISK_SEVERITY_LOW\x10\x02\x12 \n" +
+	"\x1cUPGRADE_RISK_SEVERITY_MEDIUM\x10\x03\x12\x1e\n" +
+	"\x1aUPGRADE_RISK_SEVERITY_HIGH\x10\x04\x12\"\n" +
+	"\x1eUPGRADE_RISK_SEVERITY_CRITICAL\x10\x05*\xda\x01\n" +
+	"\x15UpgradeRiskConfidence\x12'\n" +
+	"#UPGRADE_RISK_CONFIDENCE_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fUPGRADE_RISK_CONFIDENCE_UNKNOWN\x10\x01\x12$\n" +
+	" UPGRADE_RISK_CONFIDENCE_VERIFIED\x10\x02\x12$\n" +
+	" UPGRADE_RISK_CONFIDENCE_INFERRED\x10\x03\x12'\n" +
+	"#UPGRADE_RISK_CONFIDENCE_CONFLICTING\x10\x042e\n" +
 	"\x10DiscoveryService\x12Q\n" +
 	"\fRunDiscovery\x12\x1f.wb.core.v1.RunDiscoveryRequest\x1a .wb.core.v1.RunDiscoveryResponse2\x97\x02\n" +
 	"\rAnswerService\x12T\n" +
@@ -2895,8 +3105,8 @@ func file_wb_core_v1_core_proto_rawDescGZIP() []byte {
 	return file_wb_core_v1_core_proto_rawDescData
 }
 
-var file_wb_core_v1_core_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_wb_core_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_wb_core_v1_core_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_wb_core_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_wb_core_v1_core_proto_goTypes = []any{
 	(ChangeType)(0),                      // 0: wb.core.v1.ChangeType
 	(CompletenessStatus)(0),              // 1: wb.core.v1.CompletenessStatus
@@ -2905,104 +3115,112 @@ var file_wb_core_v1_core_proto_goTypes = []any{
 	(CompatibilityStatus)(0),             // 4: wb.core.v1.CompatibilityStatus
 	(CompatibilityEffect)(0),             // 5: wb.core.v1.CompatibilityEffect
 	(CompatibilitySourceAuthority)(0),    // 6: wb.core.v1.CompatibilitySourceAuthority
-	(*ResourceIdentity)(nil),             // 7: wb.core.v1.ResourceIdentity
-	(*EvidenceSource)(nil),               // 8: wb.core.v1.EvidenceSource
-	(*Evidence)(nil),                     // 9: wb.core.v1.Evidence
-	(*Relationship)(nil),                 // 10: wb.core.v1.Relationship
-	(*DiscoveredRelationship)(nil),       // 11: wb.core.v1.DiscoveredRelationship
-	(*DiscoveryResult)(nil),              // 12: wb.core.v1.DiscoveryResult
-	(*Insufficient)(nil),                 // 13: wb.core.v1.Insufficient
-	(*Conflict)(nil),                     // 14: wb.core.v1.Conflict
-	(*Invalid)(nil),                      // 15: wb.core.v1.Invalid
-	(*RunDiscoveryRequest)(nil),          // 16: wb.core.v1.RunDiscoveryRequest
-	(*RunDiscoveryResponse)(nil),         // 17: wb.core.v1.RunDiscoveryResponse
-	(*ProposedChange)(nil),               // 18: wb.core.v1.ProposedChange
-	(*ChangeAssessment)(nil),             // 19: wb.core.v1.ChangeAssessment
-	(*VersionTransition)(nil),            // 20: wb.core.v1.VersionTransition
-	(*AnalyzeImpactRequest)(nil),         // 21: wb.core.v1.AnalyzeImpactRequest
-	(*ImpactSummary)(nil),                // 22: wb.core.v1.ImpactSummary
-	(*ImpactedResource)(nil),             // 23: wb.core.v1.ImpactedResource
-	(*AnswerRelationship)(nil),           // 24: wb.core.v1.AnswerRelationship
-	(*ImpactPath)(nil),                   // 25: wb.core.v1.ImpactPath
-	(*AnswerEvidence)(nil),               // 26: wb.core.v1.AnswerEvidence
-	(*ExplanationFact)(nil),              // 27: wb.core.v1.ExplanationFact
-	(*AnalysisCompleteness)(nil),         // 28: wb.core.v1.AnalysisCompleteness
-	(*DiagnosticItem)(nil),               // 29: wb.core.v1.DiagnosticItem
-	(*CompatibilitySourceReference)(nil), // 30: wb.core.v1.CompatibilitySourceReference
-	(*CompatibilityFinding)(nil),         // 31: wb.core.v1.CompatibilityFinding
-	(*CompatibilityResult)(nil),          // 32: wb.core.v1.CompatibilityResult
-	(*AnalyzeImpactResponse)(nil),        // 33: wb.core.v1.AnalyzeImpactResponse
-	(*RelationshipEvidence)(nil),         // 34: wb.core.v1.RelationshipEvidence
-	(*LoadStateRequest)(nil),             // 35: wb.core.v1.LoadStateRequest
-	(*LoadStateResponse)(nil),            // 36: wb.core.v1.LoadStateResponse
-	(*InvalidateWorkspaceRequest)(nil),   // 37: wb.core.v1.InvalidateWorkspaceRequest
-	(*InvalidateWorkspaceResponse)(nil),  // 38: wb.core.v1.InvalidateWorkspaceResponse
+	(UpgradeRiskSeverity)(0),             // 7: wb.core.v1.UpgradeRiskSeverity
+	(UpgradeRiskConfidence)(0),           // 8: wb.core.v1.UpgradeRiskConfidence
+	(*ResourceIdentity)(nil),             // 9: wb.core.v1.ResourceIdentity
+	(*EvidenceSource)(nil),               // 10: wb.core.v1.EvidenceSource
+	(*Evidence)(nil),                     // 11: wb.core.v1.Evidence
+	(*Relationship)(nil),                 // 12: wb.core.v1.Relationship
+	(*DiscoveredRelationship)(nil),       // 13: wb.core.v1.DiscoveredRelationship
+	(*DiscoveryResult)(nil),              // 14: wb.core.v1.DiscoveryResult
+	(*Insufficient)(nil),                 // 15: wb.core.v1.Insufficient
+	(*Conflict)(nil),                     // 16: wb.core.v1.Conflict
+	(*Invalid)(nil),                      // 17: wb.core.v1.Invalid
+	(*RunDiscoveryRequest)(nil),          // 18: wb.core.v1.RunDiscoveryRequest
+	(*RunDiscoveryResponse)(nil),         // 19: wb.core.v1.RunDiscoveryResponse
+	(*ProposedChange)(nil),               // 20: wb.core.v1.ProposedChange
+	(*ChangeAssessment)(nil),             // 21: wb.core.v1.ChangeAssessment
+	(*VersionTransition)(nil),            // 22: wb.core.v1.VersionTransition
+	(*AnalyzeImpactRequest)(nil),         // 23: wb.core.v1.AnalyzeImpactRequest
+	(*ImpactSummary)(nil),                // 24: wb.core.v1.ImpactSummary
+	(*ImpactedResource)(nil),             // 25: wb.core.v1.ImpactedResource
+	(*AnswerRelationship)(nil),           // 26: wb.core.v1.AnswerRelationship
+	(*ImpactPath)(nil),                   // 27: wb.core.v1.ImpactPath
+	(*AnswerEvidence)(nil),               // 28: wb.core.v1.AnswerEvidence
+	(*ExplanationFact)(nil),              // 29: wb.core.v1.ExplanationFact
+	(*AnalysisCompleteness)(nil),         // 30: wb.core.v1.AnalysisCompleteness
+	(*DiagnosticItem)(nil),               // 31: wb.core.v1.DiagnosticItem
+	(*CompatibilitySourceReference)(nil), // 32: wb.core.v1.CompatibilitySourceReference
+	(*CompatibilityFinding)(nil),         // 33: wb.core.v1.CompatibilityFinding
+	(*CompatibilityResult)(nil),          // 34: wb.core.v1.CompatibilityResult
+	(*UpgradeRiskDetails)(nil),           // 35: wb.core.v1.UpgradeRiskDetails
+	(*AnalyzeImpactResponse)(nil),        // 36: wb.core.v1.AnalyzeImpactResponse
+	(*RelationshipEvidence)(nil),         // 37: wb.core.v1.RelationshipEvidence
+	(*LoadStateRequest)(nil),             // 38: wb.core.v1.LoadStateRequest
+	(*LoadStateResponse)(nil),            // 39: wb.core.v1.LoadStateResponse
+	(*InvalidateWorkspaceRequest)(nil),   // 40: wb.core.v1.InvalidateWorkspaceRequest
+	(*InvalidateWorkspaceResponse)(nil),  // 41: wb.core.v1.InvalidateWorkspaceResponse
 }
 var file_wb_core_v1_core_proto_depIdxs = []int32{
-	8,  // 0: wb.core.v1.Evidence.source:type_name -> wb.core.v1.EvidenceSource
-	7,  // 1: wb.core.v1.Evidence.subject:type_name -> wb.core.v1.ResourceIdentity
-	7,  // 2: wb.core.v1.Relationship.source:type_name -> wb.core.v1.ResourceIdentity
-	7,  // 3: wb.core.v1.Relationship.target:type_name -> wb.core.v1.ResourceIdentity
-	10, // 4: wb.core.v1.DiscoveredRelationship.relationship:type_name -> wb.core.v1.Relationship
-	11, // 5: wb.core.v1.DiscoveryResult.discovered:type_name -> wb.core.v1.DiscoveredRelationship
-	13, // 6: wb.core.v1.DiscoveryResult.insufficient:type_name -> wb.core.v1.Insufficient
-	14, // 7: wb.core.v1.DiscoveryResult.conflict:type_name -> wb.core.v1.Conflict
-	15, // 8: wb.core.v1.DiscoveryResult.invalid:type_name -> wb.core.v1.Invalid
-	9,  // 9: wb.core.v1.RunDiscoveryRequest.evidence:type_name -> wb.core.v1.Evidence
-	12, // 10: wb.core.v1.RunDiscoveryResponse.results:type_name -> wb.core.v1.DiscoveryResult
+	10, // 0: wb.core.v1.Evidence.source:type_name -> wb.core.v1.EvidenceSource
+	9,  // 1: wb.core.v1.Evidence.subject:type_name -> wb.core.v1.ResourceIdentity
+	9,  // 2: wb.core.v1.Relationship.source:type_name -> wb.core.v1.ResourceIdentity
+	9,  // 3: wb.core.v1.Relationship.target:type_name -> wb.core.v1.ResourceIdentity
+	12, // 4: wb.core.v1.DiscoveredRelationship.relationship:type_name -> wb.core.v1.Relationship
+	13, // 5: wb.core.v1.DiscoveryResult.discovered:type_name -> wb.core.v1.DiscoveredRelationship
+	15, // 6: wb.core.v1.DiscoveryResult.insufficient:type_name -> wb.core.v1.Insufficient
+	16, // 7: wb.core.v1.DiscoveryResult.conflict:type_name -> wb.core.v1.Conflict
+	17, // 8: wb.core.v1.DiscoveryResult.invalid:type_name -> wb.core.v1.Invalid
+	11, // 9: wb.core.v1.RunDiscoveryRequest.evidence:type_name -> wb.core.v1.Evidence
+	14, // 10: wb.core.v1.RunDiscoveryResponse.results:type_name -> wb.core.v1.DiscoveryResult
 	0,  // 11: wb.core.v1.ProposedChange.change_type:type_name -> wb.core.v1.ChangeType
 	0,  // 12: wb.core.v1.ChangeAssessment.change_type:type_name -> wb.core.v1.ChangeType
-	7,  // 13: wb.core.v1.AnalyzeImpactRequest.target:type_name -> wb.core.v1.ResourceIdentity
-	18, // 14: wb.core.v1.AnalyzeImpactRequest.proposed_change:type_name -> wb.core.v1.ProposedChange
-	20, // 15: wb.core.v1.AnalyzeImpactRequest.version_transition:type_name -> wb.core.v1.VersionTransition
-	7,  // 16: wb.core.v1.ImpactedResource.resource:type_name -> wb.core.v1.ResourceIdentity
-	10, // 17: wb.core.v1.AnswerRelationship.relationship:type_name -> wb.core.v1.Relationship
-	7,  // 18: wb.core.v1.ImpactPath.resources:type_name -> wb.core.v1.ResourceIdentity
-	10, // 19: wb.core.v1.ImpactPath.relationships:type_name -> wb.core.v1.Relationship
-	8,  // 20: wb.core.v1.AnswerEvidence.source:type_name -> wb.core.v1.EvidenceSource
-	25, // 21: wb.core.v1.ExplanationFact.path:type_name -> wb.core.v1.ImpactPath
-	24, // 22: wb.core.v1.ExplanationFact.relationships:type_name -> wb.core.v1.AnswerRelationship
+	9,  // 13: wb.core.v1.AnalyzeImpactRequest.target:type_name -> wb.core.v1.ResourceIdentity
+	20, // 14: wb.core.v1.AnalyzeImpactRequest.proposed_change:type_name -> wb.core.v1.ProposedChange
+	22, // 15: wb.core.v1.AnalyzeImpactRequest.version_transition:type_name -> wb.core.v1.VersionTransition
+	9,  // 16: wb.core.v1.ImpactedResource.resource:type_name -> wb.core.v1.ResourceIdentity
+	12, // 17: wb.core.v1.AnswerRelationship.relationship:type_name -> wb.core.v1.Relationship
+	9,  // 18: wb.core.v1.ImpactPath.resources:type_name -> wb.core.v1.ResourceIdentity
+	12, // 19: wb.core.v1.ImpactPath.relationships:type_name -> wb.core.v1.Relationship
+	10, // 20: wb.core.v1.AnswerEvidence.source:type_name -> wb.core.v1.EvidenceSource
+	27, // 21: wb.core.v1.ExplanationFact.path:type_name -> wb.core.v1.ImpactPath
+	26, // 22: wb.core.v1.ExplanationFact.relationships:type_name -> wb.core.v1.AnswerRelationship
 	1,  // 23: wb.core.v1.AnalysisCompleteness.status:type_name -> wb.core.v1.CompletenessStatus
 	2,  // 24: wb.core.v1.DiagnosticItem.severity:type_name -> wb.core.v1.DiagnosticSeverity
-	7,  // 25: wb.core.v1.DiagnosticItem.target:type_name -> wb.core.v1.ResourceIdentity
-	7,  // 26: wb.core.v1.DiagnosticItem.referenced_resource:type_name -> wb.core.v1.ResourceIdentity
+	9,  // 25: wb.core.v1.DiagnosticItem.target:type_name -> wb.core.v1.ResourceIdentity
+	9,  // 26: wb.core.v1.DiagnosticItem.referenced_resource:type_name -> wb.core.v1.ResourceIdentity
 	3,  // 27: wb.core.v1.DiagnosticItem.relevance:type_name -> wb.core.v1.DiagnosticRelevance
 	1,  // 28: wb.core.v1.DiagnosticItem.completeness_impact:type_name -> wb.core.v1.CompletenessStatus
 	6,  // 29: wb.core.v1.CompatibilitySourceReference.authority:type_name -> wb.core.v1.CompatibilitySourceAuthority
 	5,  // 30: wb.core.v1.CompatibilityFinding.effect:type_name -> wb.core.v1.CompatibilityEffect
-	30, // 31: wb.core.v1.CompatibilityFinding.source:type_name -> wb.core.v1.CompatibilitySourceReference
+	32, // 31: wb.core.v1.CompatibilityFinding.source:type_name -> wb.core.v1.CompatibilitySourceReference
 	4,  // 32: wb.core.v1.CompatibilityResult.status:type_name -> wb.core.v1.CompatibilityStatus
-	31, // 33: wb.core.v1.CompatibilityResult.findings:type_name -> wb.core.v1.CompatibilityFinding
-	7,  // 34: wb.core.v1.AnalyzeImpactResponse.target:type_name -> wb.core.v1.ResourceIdentity
-	22, // 35: wb.core.v1.AnalyzeImpactResponse.summary:type_name -> wb.core.v1.ImpactSummary
-	23, // 36: wb.core.v1.AnalyzeImpactResponse.impacted_resources:type_name -> wb.core.v1.ImpactedResource
-	24, // 37: wb.core.v1.AnalyzeImpactResponse.relationships:type_name -> wb.core.v1.AnswerRelationship
-	25, // 38: wb.core.v1.AnalyzeImpactResponse.paths:type_name -> wb.core.v1.ImpactPath
-	26, // 39: wb.core.v1.AnalyzeImpactResponse.evidence:type_name -> wb.core.v1.AnswerEvidence
-	27, // 40: wb.core.v1.AnalyzeImpactResponse.explanation_facts:type_name -> wb.core.v1.ExplanationFact
-	19, // 41: wb.core.v1.AnalyzeImpactResponse.change_assessment:type_name -> wb.core.v1.ChangeAssessment
-	28, // 42: wb.core.v1.AnalyzeImpactResponse.completeness:type_name -> wb.core.v1.AnalysisCompleteness
-	29, // 43: wb.core.v1.AnalyzeImpactResponse.diagnostics:type_name -> wb.core.v1.DiagnosticItem
-	32, // 44: wb.core.v1.AnalyzeImpactResponse.compatibility:type_name -> wb.core.v1.CompatibilityResult
-	10, // 45: wb.core.v1.RelationshipEvidence.relationship:type_name -> wb.core.v1.Relationship
-	10, // 46: wb.core.v1.LoadStateRequest.relationships:type_name -> wb.core.v1.Relationship
-	34, // 47: wb.core.v1.LoadStateRequest.associations:type_name -> wb.core.v1.RelationshipEvidence
-	9,  // 48: wb.core.v1.LoadStateRequest.evidence:type_name -> wb.core.v1.Evidence
-	7,  // 49: wb.core.v1.LoadStateRequest.observed_resources:type_name -> wb.core.v1.ResourceIdentity
-	29, // 50: wb.core.v1.LoadStateRequest.diagnostics:type_name -> wb.core.v1.DiagnosticItem
-	16, // 51: wb.core.v1.DiscoveryService.RunDiscovery:input_type -> wb.core.v1.RunDiscoveryRequest
-	21, // 52: wb.core.v1.AnswerService.AnalyzeImpact:input_type -> wb.core.v1.AnalyzeImpactRequest
-	35, // 53: wb.core.v1.AnswerService.LoadState:input_type -> wb.core.v1.LoadStateRequest
-	37, // 54: wb.core.v1.AnswerService.InvalidateWorkspace:input_type -> wb.core.v1.InvalidateWorkspaceRequest
-	17, // 55: wb.core.v1.DiscoveryService.RunDiscovery:output_type -> wb.core.v1.RunDiscoveryResponse
-	33, // 56: wb.core.v1.AnswerService.AnalyzeImpact:output_type -> wb.core.v1.AnalyzeImpactResponse
-	36, // 57: wb.core.v1.AnswerService.LoadState:output_type -> wb.core.v1.LoadStateResponse
-	38, // 58: wb.core.v1.AnswerService.InvalidateWorkspace:output_type -> wb.core.v1.InvalidateWorkspaceResponse
-	55, // [55:59] is the sub-list for method output_type
-	51, // [51:55] is the sub-list for method input_type
-	51, // [51:51] is the sub-list for extension type_name
-	51, // [51:51] is the sub-list for extension extendee
-	0,  // [0:51] is the sub-list for field type_name
+	33, // 33: wb.core.v1.CompatibilityResult.findings:type_name -> wb.core.v1.CompatibilityFinding
+	35, // 34: wb.core.v1.CompatibilityResult.upgrade_risk:type_name -> wb.core.v1.UpgradeRiskDetails
+	7,  // 35: wb.core.v1.UpgradeRiskDetails.severity:type_name -> wb.core.v1.UpgradeRiskSeverity
+	8,  // 36: wb.core.v1.UpgradeRiskDetails.confidence:type_name -> wb.core.v1.UpgradeRiskConfidence
+	27, // 37: wb.core.v1.UpgradeRiskDetails.affected_resource_paths:type_name -> wb.core.v1.ImpactPath
+	30, // 38: wb.core.v1.UpgradeRiskDetails.dependency_completeness:type_name -> wb.core.v1.AnalysisCompleteness
+	9,  // 39: wb.core.v1.AnalyzeImpactResponse.target:type_name -> wb.core.v1.ResourceIdentity
+	24, // 40: wb.core.v1.AnalyzeImpactResponse.summary:type_name -> wb.core.v1.ImpactSummary
+	25, // 41: wb.core.v1.AnalyzeImpactResponse.impacted_resources:type_name -> wb.core.v1.ImpactedResource
+	26, // 42: wb.core.v1.AnalyzeImpactResponse.relationships:type_name -> wb.core.v1.AnswerRelationship
+	27, // 43: wb.core.v1.AnalyzeImpactResponse.paths:type_name -> wb.core.v1.ImpactPath
+	28, // 44: wb.core.v1.AnalyzeImpactResponse.evidence:type_name -> wb.core.v1.AnswerEvidence
+	29, // 45: wb.core.v1.AnalyzeImpactResponse.explanation_facts:type_name -> wb.core.v1.ExplanationFact
+	21, // 46: wb.core.v1.AnalyzeImpactResponse.change_assessment:type_name -> wb.core.v1.ChangeAssessment
+	30, // 47: wb.core.v1.AnalyzeImpactResponse.completeness:type_name -> wb.core.v1.AnalysisCompleteness
+	31, // 48: wb.core.v1.AnalyzeImpactResponse.diagnostics:type_name -> wb.core.v1.DiagnosticItem
+	34, // 49: wb.core.v1.AnalyzeImpactResponse.compatibility:type_name -> wb.core.v1.CompatibilityResult
+	12, // 50: wb.core.v1.RelationshipEvidence.relationship:type_name -> wb.core.v1.Relationship
+	12, // 51: wb.core.v1.LoadStateRequest.relationships:type_name -> wb.core.v1.Relationship
+	37, // 52: wb.core.v1.LoadStateRequest.associations:type_name -> wb.core.v1.RelationshipEvidence
+	11, // 53: wb.core.v1.LoadStateRequest.evidence:type_name -> wb.core.v1.Evidence
+	9,  // 54: wb.core.v1.LoadStateRequest.observed_resources:type_name -> wb.core.v1.ResourceIdentity
+	31, // 55: wb.core.v1.LoadStateRequest.diagnostics:type_name -> wb.core.v1.DiagnosticItem
+	18, // 56: wb.core.v1.DiscoveryService.RunDiscovery:input_type -> wb.core.v1.RunDiscoveryRequest
+	23, // 57: wb.core.v1.AnswerService.AnalyzeImpact:input_type -> wb.core.v1.AnalyzeImpactRequest
+	38, // 58: wb.core.v1.AnswerService.LoadState:input_type -> wb.core.v1.LoadStateRequest
+	40, // 59: wb.core.v1.AnswerService.InvalidateWorkspace:input_type -> wb.core.v1.InvalidateWorkspaceRequest
+	19, // 60: wb.core.v1.DiscoveryService.RunDiscovery:output_type -> wb.core.v1.RunDiscoveryResponse
+	36, // 61: wb.core.v1.AnswerService.AnalyzeImpact:output_type -> wb.core.v1.AnalyzeImpactResponse
+	39, // 62: wb.core.v1.AnswerService.LoadState:output_type -> wb.core.v1.LoadStateResponse
+	41, // 63: wb.core.v1.AnswerService.InvalidateWorkspace:output_type -> wb.core.v1.InvalidateWorkspaceResponse
+	60, // [60:64] is the sub-list for method output_type
+	56, // [56:60] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_wb_core_v1_core_proto_init() }
@@ -3017,14 +3235,14 @@ func file_wb_core_v1_core_proto_init() {
 		(*DiscoveryResult_Invalid)(nil),
 	}
 	file_wb_core_v1_core_proto_msgTypes[14].OneofWrappers = []any{}
-	file_wb_core_v1_core_proto_msgTypes[26].OneofWrappers = []any{}
+	file_wb_core_v1_core_proto_msgTypes[27].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wb_core_v1_core_proto_rawDesc), len(file_wb_core_v1_core_proto_rawDesc)),
-			NumEnums:      7,
-			NumMessages:   32,
+			NumEnums:      9,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

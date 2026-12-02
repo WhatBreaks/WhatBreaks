@@ -422,8 +422,15 @@ func TestIntegration_VersionCompatibilityThroughHTTP(t *testing.T) {
 				t.Fatalf("expected status %s, got %s", tc.wantStatus, result.Status)
 			}
 			if tc.wantStatus != "FINDINGS_FOUND" {
-				if tc.wantStatus == "NO_PACK_FOR_COMPONENT" && result.UpgradeRiskReport != "" {
+				if tc.wantStatus == "NO_PACK_FOR_COMPONENT" && (result.UpgradeRiskReport != "" || result.UpgradeRisk != nil) {
 					t.Error("a missing knowledge pack should not produce a risk report")
+				}
+				if tc.wantStatus == "NO_FINDINGS" {
+					risk := result.UpgradeRisk
+					if risk == nil || risk.Severity != "UNKNOWN" || risk.Confidence != "UNKNOWN" ||
+						risk.AffectedResourcePaths == nil || len(risk.AffectedResourcePaths) != 0 || risk.DependencyCompleteness != nil {
+						t.Errorf("unexpected risk data for a transition without findings: %+v", risk)
+					}
 				}
 				if tc.wantStatus == "NO_FINDINGS" &&
 					!strings.Contains(result.UpgradeRiskReport, "Overall upgrade safety remains uncertain") {
@@ -444,6 +451,20 @@ func TestIntegration_VersionCompatibilityThroughHTTP(t *testing.T) {
 			for _, want := range []string{"promote_trigger_file", "Possible dependents", "Path:", "Severity: unknown"} {
 				if !strings.Contains(result.UpgradeRiskReport, want) {
 					t.Errorf("expected %q in the upgrade risk report, got %q", want, result.UpgradeRiskReport)
+				}
+			}
+			risk := result.UpgradeRisk
+			if risk == nil || risk.Severity != "HIGH" || risk.Confidence != "VERIFIED" ||
+				risk.DependencyCompleteness == nil || !risk.DependencyCompleteness.IsComplete {
+				t.Fatalf("expected a verified high rating with complete fixture topology, got %+v", risk)
+			}
+			if len(risk.AffectedResourcePaths) != 2 {
+				t.Fatalf("expected the direct and indirect paths, got %+v", risk.AffectedResourcePaths)
+			}
+			for _, path := range risk.AffectedResourcePaths {
+				if len(path.Resources) < 2 || len(path.Relationships) != len(path.Resources)-1 ||
+					path.Resources[len(path.Resources)-1].ProviderID != "cluster-1/default/payments-api" {
+					t.Errorf("expected a typed incoming path to the target, got %+v", path)
 				}
 			}
 			finding := result.Findings[0]

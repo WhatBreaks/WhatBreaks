@@ -278,8 +278,8 @@ use wb_core_engine::knowledge_pack::{load_knowledge_pack, KUBERNETES_PACK, POSTG
 use wb_core_engine::traversal::TraversalDirection;
 use wb_core_engine::{
     analyze_version_compatibility, CompatibilityAssessmentReason, DottedNumericOrdering,
-    ImpactedResource, UpgradeRiskReport, VersionCompatibilityAssessment, VersionRef,
-    VersionTransition,
+    FindingStatus, ImpactedResource, UpgradeRiskReport, UpgradeRiskSeverity,
+    VersionCompatibilityAssessment, VersionRef, VersionTransition,
 };
 
 /// Convert a protobuf `AnalyzeImpactRequest` into the domain `AnswerRequest`.
@@ -381,6 +381,7 @@ pub fn compatibility_result(
                 findings: Vec::new(),
                 reasons: vec!["NO_PACK_FOR_COMPONENT".into()],
                 upgrade_risk_report: String::new(),
+                upgrade_risk: None,
             });
         }
     };
@@ -389,8 +390,30 @@ pub fn compatibility_result(
     })?;
     let assessment = analyze_version_compatibility(&transition, &claims, &DottedNumericOrdering);
     let impact = dependency_impact(&assessment);
-    let upgrade_risk_report =
-        UpgradeRiskReport::new(&transition, &assessment, impact.as_ref()).to_string();
+    let report = UpgradeRiskReport::new(&transition, &assessment, impact.as_ref());
+    let upgrade_risk_report = report.to_string();
+    let severity = match report.severity() {
+        UpgradeRiskSeverity::Unknown => proto::UpgradeRiskSeverity::Unknown,
+        UpgradeRiskSeverity::Low => proto::UpgradeRiskSeverity::Low,
+        UpgradeRiskSeverity::Medium => proto::UpgradeRiskSeverity::Medium,
+        UpgradeRiskSeverity::High => proto::UpgradeRiskSeverity::High,
+    };
+    let confidence = match assessment.status {
+        FindingStatus::Unknown => proto::UpgradeRiskConfidence::Unknown,
+        FindingStatus::Verified => proto::UpgradeRiskConfidence::Verified,
+        FindingStatus::Inferred => proto::UpgradeRiskConfidence::Inferred,
+        FindingStatus::Conflicting => proto::UpgradeRiskConfidence::Conflicting,
+    };
+    let upgrade_risk = proto::UpgradeRiskDetails {
+        severity: severity as i32,
+        confidence: confidence as i32,
+        affected_resource_paths: impact.as_ref().map_or_else(Vec::new, |value| {
+            value.paths.iter().map(impact_path_to_proto).collect()
+        }),
+        dependency_completeness: impact
+            .as_ref()
+            .map(|value| completeness_to_proto(&value.completeness)),
+    };
     let findings: Vec<_> = assessment
         .breaking_claims
         .into_iter()
@@ -419,6 +442,7 @@ pub fn compatibility_result(
         findings,
         reasons,
         upgrade_risk_report,
+        upgrade_risk: Some(upgrade_risk),
     })
 }
 
