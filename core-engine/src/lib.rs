@@ -77,7 +77,7 @@ pub use resource::{
     Attributes, Provider, Resource, ResourceId, ResourceIdentity, ResourceKind, ResourceMetadata,
 };
 pub use traversal::{Traversal, TraversalDirection, TraversalNode, TraversalResult};
-pub use upgrade_report::UpgradeRiskReport;
+pub use upgrade_report::{UpgradeRiskReport, UpgradeRiskSeverity};
 pub use version::{
     DottedNumericOrdering, VersionKnowledge, VersionOrdering, VersionRef, VersionTransition,
 };

@@ -410,6 +410,31 @@ message CompatibilityResult {
   repeated string reasons = 3;
   // Plain text report for a supported component. Empty when no knowledge pack exists.
   string upgrade_risk_report = 4;
+  UpgradeRiskDetails upgrade_risk = 5;
+}
+
+message UpgradeRiskDetails {
+  UpgradeRiskSeverity severity = 1;
+  UpgradeRiskConfidence confidence = 2;
+  repeated ImpactPath affected_resource_paths = 3;
+  AnalysisCompleteness dependency_completeness = 4;
+}
+
+enum UpgradeRiskSeverity {
+  UPGRADE_RISK_SEVERITY_UNSPECIFIED = 0;
+  UPGRADE_RISK_SEVERITY_UNKNOWN = 1;
+  UPGRADE_RISK_SEVERITY_LOW = 2;
+  UPGRADE_RISK_SEVERITY_MEDIUM = 3;
+  UPGRADE_RISK_SEVERITY_HIGH = 4;
+  UPGRADE_RISK_SEVERITY_CRITICAL = 5;
+}
+
+enum UpgradeRiskConfidence {
+  UPGRADE_RISK_CONFIDENCE_UNSPECIFIED = 0;
+  UPGRADE_RISK_CONFIDENCE_UNKNOWN = 1;
+  UPGRADE_RISK_CONFIDENCE_VERIFIED = 2;
+  UPGRADE_RISK_CONFIDENCE_INFERRED = 3;
+  UPGRADE_RISK_CONFIDENCE_CONFLICTING = 4;
 }
 
 // Response from AnswerEngine containing structured, explainable impact facts.

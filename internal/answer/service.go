@@ -278,13 +278,6 @@ func transformProtoResponse(resp *corev1.AnalyzeImpactResponse) *ImpactAnswer {
 		}
 	}
 
-	paths := make([]ImpactPath, 0, len(resp.Paths))
-	for _, p := range resp.Paths {
-		if p != nil {
-			paths = append(paths, transformImpactPath(p))
-		}
-	}
-
 	evidence := make([]AnswerEvidence, 0, len(resp.Evidence))
 	for _, e := range resp.Evidence {
 		if e != nil {
@@ -340,22 +333,6 @@ func transformProtoResponse(resp *corev1.AnalyzeImpactResponse) *ImpactAnswer {
 			ImpactNature: resp.ChangeAssessment.ImpactNature,
 			Assumptions:  copyStringSlice(resp.ChangeAssessment.Assumptions),
 			Limitations:  copyStringSlice(resp.ChangeAssessment.Limitations),
-		}
-	}
-
-	var completeness *AnalysisCompleteness
-	if resp.Completeness != nil {
-		statusStr := "COMPLETE"
-		switch resp.Completeness.Status {
-		case corev1.CompletenessStatus_COMPLETENESS_STATUS_PARTIAL:
-			statusStr = "PARTIAL"
-		case corev1.CompletenessStatus_COMPLETENESS_STATUS_DEGRADED:
-			statusStr = "DEGRADED"
-		}
-		completeness = &AnalysisCompleteness{
-			IsComplete: resp.Completeness.IsComplete,
-			Status:     statusStr,
-			Reasons:    copyStringSlice(resp.Completeness.Reasons),
 		}
 	}
 
@@ -425,11 +402,11 @@ func transformProtoResponse(resp *corev1.AnalyzeImpactResponse) *ImpactAnswer {
 		Summary:           summary,
 		ImpactedResources: impactedResources,
 		Relationships:     relationships,
-		Paths:             paths,
+		Paths:             transformImpactPaths(resp.Paths),
 		Evidence:          evidence,
 		ExplanationFacts:  explanationFacts,
 		ChangeAssessment:  changeAssessment,
-		Completeness:      completeness,
+		Completeness:      transformCompleteness(resp.Completeness),
 		Diagnostics:       diagnostics,
 		Compatibility:     transformCompatibility(resp.Compatibility),
 	}
@@ -465,7 +442,48 @@ func transformCompatibility(result *corev1.CompatibilityResult) *CompatibilityRe
 		Findings:          findings,
 		Reasons:           copyStringSlice(result.Reasons),
 		UpgradeRiskReport: result.UpgradeRiskReport,
+		UpgradeRisk:       transformUpgradeRisk(result.UpgradeRisk),
 	}
+}
+
+func transformUpgradeRisk(details *corev1.UpgradeRiskDetails) *UpgradeRiskDetails {
+	if details == nil {
+		return nil
+	}
+	return &UpgradeRiskDetails{
+		Severity:               strings.TrimPrefix(details.Severity.String(), "UPGRADE_RISK_SEVERITY_"),
+		Confidence:             strings.TrimPrefix(details.Confidence.String(), "UPGRADE_RISK_CONFIDENCE_"),
+		AffectedResourcePaths:  transformImpactPaths(details.AffectedResourcePaths),
+		DependencyCompleteness: transformCompleteness(details.DependencyCompleteness),
+	}
+}
+
+func transformCompleteness(value *corev1.AnalysisCompleteness) *AnalysisCompleteness {
+	if value == nil {
+		return nil
+	}
+	status := "COMPLETE"
+	switch value.Status {
+	case corev1.CompletenessStatus_COMPLETENESS_STATUS_PARTIAL:
+		status = "PARTIAL"
+	case corev1.CompletenessStatus_COMPLETENESS_STATUS_DEGRADED:
+		status = "DEGRADED"
+	}
+	return &AnalysisCompleteness{
+		IsComplete: value.IsComplete,
+		Status:     status,
+		Reasons:    copyStringSlice(value.Reasons),
+	}
+}
+
+func transformImpactPaths(values []*corev1.ImpactPath) []ImpactPath {
+	paths := make([]ImpactPath, 0, len(values))
+	for _, value := range values {
+		if value != nil {
+			paths = append(paths, transformImpactPath(value))
+		}
+	}
+	return paths
 }
 
 func transformResourceIdentity(proto *corev1.ResourceIdentity) ResourceIdentity {
