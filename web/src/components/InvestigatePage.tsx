@@ -32,6 +32,7 @@ import type {
 } from "../types";
 import { analyzeImpact, listResources, listDependencies } from "../api/client";
 import { DependencyGraph } from "./DependencyGraph";
+import { VersionCompatibility } from "./ImpactResultView";
 import { parseProviderID, resourceKey, sameResourceIdentity } from "../utils/resource";
 
 // ── Tab definitions ─────────────────────────────────────────────────────────
@@ -370,6 +371,10 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   // Change form
   const [changeType, setChangeType] = useState<ChangeType>("DELETE");
   const [details, setDetails] = useState("");
+  const [component, setComponent] = useState("");
+  const [fromVersion, setFromVersion] = useState("");
+  const [toVersion, setToVersion] = useState("");
+  const [transitionError, setTransitionError] = useState(false);
 
   // Analysis
   const [analyzing, setAnalyzing] = useState(false);
@@ -504,8 +509,19 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedResource) return;
-    setAnalyzing(true);
+    const transition = {
+      component: component.trim(),
+      from_version: fromVersion.trim(),
+      to_version: toVersion.trim(),
+    };
     setAnalysisError(null);
+    if (!transition.component && (transition.from_version || transition.to_version)) {
+      setAnswer(null);
+      setTransitionError(true);
+      return;
+    }
+    setTransitionError(false);
+    setAnalyzing(true);
     try {
       const req: ImpactRequest = {
         target: {
@@ -520,6 +536,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
           change_type: changeType,
           details: details.trim() || undefined,
         },
+        version_transition: transition.component ? transition : undefined,
       };
       const res = await analyzeImpact(req);
       setAnswer(res);
@@ -578,7 +595,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
       {/* ── Analysis form ── */}
       <form className="analysis-form" onSubmit={handleAnalyze}>
         {/* 1. Target resource */}
-        <div className="form-section" style={{ gridColumn: 1 }}>
+        <div className="form-section">
           <div className="form-section-label">
             1. Target Resource {clusterId && clusterId !== "all" && `[${clusterId}]`}
           </div>
@@ -663,7 +680,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
         </div>
 
         {/* 2. Proposed change */}
-        <div className="form-section" style={{ gridColumn: 2 }}>
+        <div className="form-section">
           <div className="form-section-label">2. Proposed Change</div>
           <div className="change-type-grid">
             {(["DELETE", "UPDATE", "SCALE", "REPLACE"] as ChangeType[]).map((ct) => {
@@ -689,7 +706,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
         </div>
 
         {/* 3. Change details */}
-        <div className="form-section details-section" style={{ gridColumn: 3 }}>
+        <div className="form-section details-section">
           <div className="form-section-label">3. Change Details (Optional)</div>
           <input
             type="text"
@@ -701,8 +718,49 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
           />
         </div>
 
+        <fieldset className="version-transition">
+          <legend>Version transition (optional)</legend>
+          <label>
+            Component
+            <input
+              className="details-input"
+              type="text"
+              value={component}
+              aria-invalid={transitionError || undefined}
+              aria-describedby={transitionError ? "version-transition-error" : undefined}
+              onChange={(e) => {
+                setComponent(e.target.value);
+                setTransitionError(false);
+              }}
+            />
+          </label>
+          <label>
+            From version
+            <input
+              className="details-input"
+              type="text"
+              value={fromVersion}
+              onChange={(e) => setFromVersion(e.target.value)}
+            />
+          </label>
+          <label>
+            To version
+            <input
+              className="details-input"
+              type="text"
+              value={toVersion}
+              onChange={(e) => setToVersion(e.target.value)}
+            />
+          </label>
+          {transitionError && (
+            <p id="version-transition-error" className="version-transition-error" role="alert">
+              Enter a component to check version compatibility.
+            </p>
+          )}
+        </fieldset>
+
         {/* Analyze button */}
-        <div className="analyze-section" style={{ gridColumn: 4 }}>
+        <div className="analyze-section">
           <button
             type="submit"
             className="analyze-btn"
@@ -1057,6 +1115,8 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
               </div>
             </div>
           </div>
+
+          <VersionCompatibility compatibility={answer.compatibility} />
 
           {/* Dependency Graph */}
           <DependencyGraph

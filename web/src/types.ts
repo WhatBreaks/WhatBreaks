@@ -107,12 +107,39 @@ export interface ProposedChange {
   details?: string;
 }
 
+export interface VersionTransition {
+  component: string;
+  from_version: string;
+  to_version: string;
+  scheme?: string;
+}
+
+export interface CompatibilityFinding {
+  component: string;
+  effect: "BREAKING" | "NON_BREAKING" | "UNSPECIFIED";
+  claim: string;
+  source?: {
+    url: string;
+    title: string;
+    reviewed_on: string;
+    content_hash: string;
+    authority: string;
+  };
+}
+
+export interface CompatibilityResult {
+  status: "FINDINGS_FOUND" | "NO_FINDINGS" | "NO_PACK_FOR_COMPONENT" | "UNSPECIFIED";
+  findings: CompatibilityFinding[];
+  reasons: string[];
+}
+
 export interface ImpactRequest {
   target: ResourceIdentity;
   direction: "incoming" | "outgoing";
   max_depth: number;
   workspace_id?: string;
   proposed_change?: ProposedChange;
+  version_transition?: VersionTransition;
 }
 
 export interface ImpactSummary {
@@ -199,6 +226,7 @@ export interface ImpactAnswer {
   change_assessment?: ChangeAssessment;
   completeness?: AnalysisCompleteness;
   diagnostics?: DiagnosticItem[];
+  compatibility?: CompatibilityResult;
 }
 
 export interface ApiError {
