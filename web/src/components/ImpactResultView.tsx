@@ -6,7 +6,63 @@ import {
   ShieldAlert,
   Info,
 } from "lucide-react";
-import type { ImpactAnswer } from "../types";
+import type { CompatibilityResult, ImpactAnswer } from "../types";
+
+function sourceLink(value: string | undefined): string | undefined {
+  if (!value) return;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const effectLabels: Record<CompatibilityResult["findings"][number]["effect"], string> = {
+  BREAKING: "Breaking",
+  NON_BREAKING: "Non-breaking",
+  UNSPECIFIED: "Unspecified effect",
+};
+
+export function VersionCompatibility({
+  compatibility,
+}: {
+  compatibility?: CompatibilityResult;
+}) {
+  if (!compatibility) return null;
+
+  const { status, findings, reasons } = compatibility;
+  let message = "Compatibility information is unavailable for this transition.";
+  if (status === "NO_PACK_FOR_COMPONENT") {
+    message = "No compatibility data for this component.";
+  } else if (status === "NO_FINDINGS") {
+    message = reasons.includes("UNKNOWN_VERSION")
+      ? "Enter both versions to check compatibility."
+      : "No applicable compatibility findings for this transition.";
+  }
+
+  return (
+    <section className="compatibility-result" aria-label="Version compatibility">
+      <h3>Version compatibility</h3>
+      {status === "FINDINGS_FOUND" && findings.length > 0 ? (
+        <ul>
+          {findings.map(({ component, effect, claim, source }) => {
+            const href = sourceLink(source?.url);
+            return (
+              <li key={JSON.stringify([component, effect, claim, source?.url])}>
+                <strong>{effectLabels[effect] ?? effectLabels.UNSPECIFIED}</strong>
+                <p>{claim}</p>
+                {href && <a href={href}>{source?.title || href}</a>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p>{message}</p>
+      )}
+    </section>
+  );
+}
 
 interface ImpactResultViewProps {
   answer: ImpactAnswer | null;
@@ -128,6 +184,8 @@ export const ImpactResultView: React.FC<ImpactResultViewProps> = ({
           </div>
         </div>
       )}
+
+      <VersionCompatibility compatibility={answer.compatibility} />
 
       {/* Empty Result State or Impact List */}
       {!hasImpacts ? (

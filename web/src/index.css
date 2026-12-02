@@ -536,6 +536,74 @@ body {
   border-color: var(--text-secondary);
 }
 
+.version-transition {
+  grid-column: 1 / -2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 16px 14px;
+  border: 0;
+}
+
+.version-transition legend {
+  padding: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.version-transition label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.version-transition-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--status-error);
+  font-size: 12px;
+}
+
+.compatibility-result {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.compatibility-result h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.compatibility-result ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.compatibility-result li + li {
+  margin-top: 12px;
+}
+
+.compatibility-result p {
+  margin: 4px 0;
+}
+
+.compatibility-result a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.compatibility-result a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 /* Analyze button section */
 .analyze-section {
   padding: 14px 16px;
@@ -1073,6 +1141,10 @@ body {
   .analysis-form {
     grid-template-columns: 1fr;
   }
+  .version-transition {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+  }
   .form-section {
     border-right: none;
     border-bottom: 1px solid var(--border);
@@ -1086,6 +1158,9 @@ body {
 }
 
 @media (max-width: 640px) {
+  .version-transition {
+    grid-template-columns: 1fr;
+  }
   .investigate-page {
     padding: 12px;
   }
