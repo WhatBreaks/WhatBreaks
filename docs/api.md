@@ -439,7 +439,16 @@ The optional `version_transition` asks the engine for compatibility evidence for
 
 `compatibility` is omitted when the engine returns no assessment, including when no transition is supplied. It is separate from the resource impact summary and paths. `NO_PACK_FOR_COMPONENT` means no data is available for the component. `NO_FINDINGS` means a pack exists but returned no applicable claims for the transition. Both can include reasons and an empty findings array.
 
-For a supported component, `compatibility.upgrade_risk_report` includes a plain-text report with the versions, compatibility evidence and validation guidance. If a breaking claim applies, the report also lists possible dependents and observed incoming paths from the selected resource within `max_depth`. These paths describe where to investigate. They do not establish that a dependent uses the affected behavior. A request without a transition has the same resource-impact response as before.
+For a supported component, `compatibility.upgrade_risk_report` includes a plain-text report with the versions, compatibility evidence and validation guidance. The newer `compatibility.upgrade_risk` object exposes `severity`, `confidence`, `affected_resource_paths`, and `dependency_completeness` when traversal runs. Affected resource paths are possible incoming dependents of the selected resource within `max_depth`. Use the paths to locate dependents in the observed graph, then validate which ones use the affected behavior.
+
+The project severity rubric rates the available evidence and topology:
+
+- `LOW` for verified non-breaking findings only. This rating covers the matched findings.
+- `MEDIUM` for verified breaking evidence with direct dependents and a complete traversal.
+- `HIGH` for verified breaking evidence with indirect dependents and a complete traversal.
+- `UNKNOWN` if confidence is insufficient or the topology cannot support a breaking-impact rating. `CRITICAL` is reserved for a future rubric with resource criticality data.
+
+Confidence reflects the existing evidence assessment (`VERIFIED`, `INFERRED`, `CONFLICTING`, or `UNKNOWN`). The legacy text remains available in field 4. The report fields apply to version-transition requests for supported components.
 
 ---
 
