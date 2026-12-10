@@ -16,7 +16,6 @@ import {
   AlertTriangle,
   GitBranch,
   Database,
-  ChevronRight,
   ShieldAlert,
   CheckCircle,
   HelpCircle,
@@ -26,7 +25,6 @@ import type {
   ImpactAnswer,
   ImpactRequest,
   ResourceItem,
-  ResourceIdentity,
   DependencyRelationship,
 } from "../types";
 import { analyzeImpact, listResources, listDependencies } from "../api/client";
@@ -45,10 +43,7 @@ interface Tab {
 }
 
 // ── Impacted Resources Table ─────────────────────────────────────────────────
-const ImpactedTable: React.FC<{
-  answer: ImpactAnswer;
-  onSelectResource?: (res: ResourceIdentity) => void;
-}> = ({ answer, onSelectResource }) => {
+const ImpactedTable: React.FC<{ answer: ImpactAnswer }> = ({ answer }) => {
   if (answer.impacted_resources.length === 0) {
     return (
       <div className="empty-state">
@@ -73,7 +68,6 @@ const ImpactedTable: React.FC<{
             <th>Cluster</th>
             <th>Impact Nature</th>
             <th>Hops</th>
-            <th style={{ width: 24 }}></th>
           </tr>
         </thead>
         <tbody>
@@ -87,11 +81,7 @@ const ImpactedTable: React.FC<{
             const isDirect = ir.depth === 1;
 
             return (
-              <tr
-                key={i}
-                onClick={() => onSelectResource && onSelectResource(ir.resource)}
-                style={{ cursor: onSelectResource ? "pointer" : "default" }}
-              >
+              <tr key={i}>
                 <td>
                   <div className="cell-resource">
                     <Database size={12} style={{ color: "var(--text-dim)", flexShrink: 0 }} />
@@ -112,9 +102,6 @@ const ImpactedTable: React.FC<{
                   <span className={`risk-badge ${isDirect ? "high" : "medium"}`}>
                     {isDirect ? "DIRECT" : `${ir.depth} HOPS`}
                   </span>
-                </td>
-                <td>
-                  <ChevronRight size={12} style={{ color: "var(--text-dim)" }} />
                 </td>
               </tr>
             );
@@ -947,23 +934,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
               id={`tabpanel-${activeTab}`}
               aria-labelledby={`tab-${activeTab}`}
             >
-              {activeTab === "impacted" && (
-                <ImpactedTable
-                  answer={answer}
-                  onSelectResource={(res) => {
-                    const found = resources.find((r) => sameResourceIdentity(r, res));
-                    handleSelectResource(
-                      found || {
-                        provider: res.provider,
-                        resource_type: res.resource_type,
-                        provider_id: res.provider_id,
-                        first_observed_at: "",
-                        last_observed_at: "",
-                      }
-                    );
-                  }}
-                />
-              )}
+              {activeTab === "impacted" && <ImpactedTable answer={answer} />}
               {activeTab === "paths" && <PathsTab answer={answer} />}
               {activeTab === "evidence" && <EvidenceTab answer={answer} />}
               {activeTab === "assumptions" && (
