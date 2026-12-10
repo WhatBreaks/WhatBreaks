@@ -28,9 +28,11 @@ import type {
   DependencyRelationship,
 } from "../types";
 import { analyzeImpact, listResources, listDependencies } from "../api/client";
+import { ComponentPicker } from "./ComponentPicker";
 import { DependencyGraph } from "./DependencyGraph";
 import { VersionCompatibility } from "./ImpactResultView";
 import { parseProviderID, resourceKey, sameResourceIdentity } from "../utils/resource";
+import { impactChangePayload } from "../utils/investigateChange";
 import { validateVersionTransition } from "../utils/versionTransition";
 
 // ── Tab definitions ─────────────────────────────────────────────────────────
@@ -257,14 +259,12 @@ export interface InvestigatePageProps {
   workspaceId: string;
   clusterId: string;
   initialResource?: ResourceItem | null;
-  scopeControls?: React.ReactNode;
 }
 
 export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   workspaceId,
   clusterId,
   initialResource,
-  scopeControls,
 }) => {
   // Resources & Dependencies
   const resourceScope = JSON.stringify([workspaceId, clusterId]);
@@ -282,11 +282,11 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Change form
+  const [changeMode, setChangeMode] = useState<"resource" | "version">("resource");
   const [changeType, setChangeType] = useState<ChangeType>("DELETE");
   const [details, setDetails] = useState("");
   const [componentSelection, setComponentSelection] = useState({ choice: "", scope: "" });
   const componentChoice = componentSelection.choice;
-  const [componentSearch, setComponentSearch] = useState("");
   const [otherComponent, setOtherComponent] = useState("");
   const [fromVersion, setFromVersion] = useState("");
   const [toVersion, setToVersion] = useState("");
@@ -393,14 +393,11 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     ? scopedResources.find((resource) => resourceKey(resource) === componentChoice)
     : undefined;
   const componentUnavailable = Boolean(componentChoice && componentChoice !== "other" && !componentResource);
-  const componentOptions = scopedResources.filter((resource) =>
-    resourceKey(resource) === componentChoice || matchesResource(resource, componentSearch),
-  );
-  const transitionValidation = validateVersionTransition(
-    componentChoice, componentResource, otherComponent, fromVersion, toVersion,
-  );
+  const transitionValidation = changeMode === "version"
+    ? validateVersionTransition(componentChoice, componentResource, otherComponent, fromVersion, toVersion)
+    : undefined;
   const transitionError = validateTransition || componentUnavailable
-    ? transitionValidation.error
+    ? transitionValidation?.error
     : undefined;
 
   const otherComponentInvalid = componentChoice === "other" && validateTransition && !otherComponent.trim();
@@ -424,7 +421,6 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
 
   const handleSelectComponent = (choice: string) => {
     setComponentSelection({ choice, scope: resourceScope });
-    setComponentSearch("");
     setOtherComponent("");
     setFromVersion("");
     setToVersion("");
@@ -433,8 +429,9 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
-    setValidateTransition(true);
-    if (transitionValidation.error) {
+    const transition = transitionValidation?.transition;
+    if (transitionValidation) setValidateTransition(true);
+    if (changeMode === "version" && !transition) {
       setAnalysisResult(null);
       setAnalysisError(null);
       return;
@@ -455,11 +452,9 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
         direction: "incoming",
         max_depth: 3,
         workspace_id: workspaceId,
-        proposed_change: {
-          change_type: changeType,
-          details: details.trim() || undefined,
-        },
-        version_transition: transitionValidation.transition,
+        ...impactChangePayload(transition
+          ? { mode: "version", transition }
+          : { mode: "resource", changeType, details }),
       };
       const [result] = await Promise.allSettled([
         analyzeImpact(req),
@@ -523,11 +518,10 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
       {/* ── Analysis form ── */}
       <form className="analysis-form" onSubmit={handleAnalyze}>
         {/* 1. Target resource */}
-        <div className="form-section target-section">
+        <div className="form-section">
           <div className="form-section-label">
             1. Target resource
           </div>
-          {scopeControls && <div className="investigate-scope">{scopeControls}</div>}
           <div className="resource-search-wrap" style={{ position: "relative" }}>
             <Search size={13} className="resource-search-icon" />
             <input
@@ -614,122 +608,122 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
           </div>
         </div>
 
-        {/* 2. Proposed change */}
-        <div className="form-section">
-          <div className="form-section-label">2. Proposed Change</div>
-          <div className="change-type-grid">
-            {(["DELETE", "UPDATE", "SCALE", "REPLACE"] as ChangeType[]).map((ct) => {
-              const Icon =
-                ct === "DELETE" ? Trash2 :
-                ct === "UPDATE" ? Edit3 :
-                ct === "SCALE"  ? BarChart2 :
-                RefreshCw;
-              return (
-                <button
-                  key={ct}
-                  type="button"
-                  className={`change-btn${changeType === ct ? " selected" : ""}`}
-                  onClick={() => handleSelectChangeType(ct)}
-                  aria-pressed={changeType === ct}
-                >
-                  <Icon size={13} />
-                  {ct}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 3. Change details */}
-        <div className="form-section details-section">
-          <div className="form-section-label">3. Change Details (Optional)</div>
-          <input
-            type="text"
+        <div className="form-section change-mode">
+          <label className="form-section-label" htmlFor="investigate-change-mode">2. What kind of change is this?</label>
+          <select
+            id="investigate-change-mode"
             className="details-input"
-            placeholder="Add details (e.g. replicas: 0, image tag...)"
-            value={details}
-            onChange={(e) => setDetails(e.target.value)}
-            aria-label="Optional change details"
-          />
+            value={changeMode}
+            onChange={(event) => {
+              setChangeMode(event.target.value === "version" ? "version" : "resource");
+              setValidateTransition(false);
+              analysisRun.current += 1;
+              setAnalyzing(false);
+              setAnalysisResult(null);
+              setAnalysisError(null);
+            }}
+          >
+            <option value="resource">Resource change</option>
+            <option value="version">Version transition</option>
+          </select>
         </div>
 
-        <fieldset className="version-transition">
-          <legend className="form-section-label">4. Version transition (optional)</legend>
-          <div className="version-transition-component">
-            <label>
-              Search components
-              <input
-                className="details-input"
-                type="search"
-                value={componentSearch}
-                onChange={(e) => setComponentSearch(e.target.value)}
-              />
-            </label>
-            <label>
-              Component
-              <select
-                className="details-input"
-                value={componentUnavailable ? "unavailable" : componentChoice}
-                aria-invalid={componentUnavailable || undefined}
-                aria-describedby={transitionError ? "version-transition-error" : undefined}
-                onChange={(e) => handleSelectComponent(e.target.value)}
-              >
-                <option value="">Select a component</option>
-                {componentUnavailable && <option value="unavailable" disabled>Previous component unavailable</option>}
-                {componentOptions.map((resource) => {
-                  const { cluster, namespace, name } = parseProviderID(resource.provider_id);
-                  const key = resourceKey(resource);
-                  const label = [cluster, namespace, name].filter(Boolean).join("/");
-                  return <option key={key} value={key}>{label} · {resource.resource_type} · {resource.provider}</option>;
+        {changeMode === "resource" ? (
+          <fieldset className="resource-change">
+            <legend className="form-section-label">3. Resource change</legend>
+            <div className="form-field">
+              <span id="investigate-change-operation">Operation</span>
+              <div className="change-type-grid" role="group" aria-labelledby="investigate-change-operation">
+                {(["DELETE", "UPDATE", "SCALE", "REPLACE"] as ChangeType[]).map((ct) => {
+                  const Icon =
+                    ct === "DELETE" ? Trash2 :
+                    ct === "UPDATE" ? Edit3 :
+                    ct === "SCALE"  ? BarChart2 :
+                    RefreshCw;
+                  return (
+                    <button
+                      key={ct}
+                      type="button"
+                      className={`change-btn${changeType === ct ? " selected" : ""}`}
+                      onClick={() => handleSelectChangeType(ct)}
+                      aria-pressed={changeType === ct}
+                    >
+                      <Icon size={13} />
+                      {ct}
+                    </button>
+                  );
                 })}
-                <option value="other">Other...</option>
-              </select>
-            </label>
-            {componentSearch.trim() && componentOptions.length === 0 && (
-              <small>No matching resources.</small>
+              </div>
+            </div>
+            <div className="form-field">
+              <label htmlFor="investigate-change-details">Change details (optional)</label>
+              <input
+                id="investigate-change-details"
+                type="text"
+                className="details-input"
+                placeholder="Add details (e.g. replicas: 0)"
+                value={details}
+                onChange={(event) => setDetails(event.target.value)}
+              />
+            </div>
+          </fieldset>
+        ) : (
+          <fieldset className="version-transition">
+            <legend className="form-section-label">3. Version transition</legend>
+            <div className="version-transition-component">
+              <ComponentPicker
+                resources={scopedResources}
+                choice={componentChoice}
+                invalid={componentUnavailable || (validateTransition && !componentChoice)}
+                errorId={transitionError ? "version-transition-error" : undefined}
+                onSelect={handleSelectComponent}
+              />
+              {componentChoice === "other" && (
+                <div className="form-field">
+                  <label htmlFor="investigate-component-name">Component name</label>
+                  <input
+                    id="investigate-component-name"
+                    className="details-input"
+                    type="text"
+                    value={otherComponent}
+                    aria-invalid={otherComponentInvalid || undefined}
+                    aria-describedby={otherComponentInvalid ? "version-transition-error" : undefined}
+                    onChange={(event) => setOtherComponent(event.target.value)}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="form-field">
+              <label htmlFor="investigate-from-version">From version</label>
+              <input
+                id="investigate-from-version"
+                className="details-input"
+                type="text"
+                value={fromVersion}
+                placeholder="Enter the deployed version"
+                aria-describedby="current-version-hint"
+                onChange={(event) => setFromVersion(event.target.value)}
+              />
+              <p id="current-version-hint">Version unavailable from discovery. Enter the deployed version if you know it.</p>
+            </div>
+            <div className="form-field">
+              <label htmlFor="investigate-to-version">To version</label>
+              <input
+                id="investigate-to-version"
+                className="details-input"
+                type="text"
+                value={toVersion}
+                placeholder="Enter the target version"
+                onChange={(event) => setToVersion(event.target.value)}
+              />
+            </div>
+            {transitionError && (
+              <p id="version-transition-error" className="version-transition-error" role="alert">
+                {transitionError}
+              </p>
             )}
-            {componentChoice === "other" && (
-              <label>
-                Component name
-                <input
-                  className="details-input"
-                  type="text"
-                  value={otherComponent}
-                  aria-invalid={otherComponentInvalid || undefined}
-                  aria-describedby={otherComponentInvalid ? "version-transition-error" : undefined}
-                  onChange={(e) => setOtherComponent(e.target.value)}
-                />
-              </label>
-            )}
-          </div>
-          <label>
-            From version
-            <input
-              className="details-input"
-              type="text"
-              value={fromVersion}
-              placeholder="Version unavailable from discovery"
-              aria-describedby="current-version-hint"
-              onChange={(e) => setFromVersion(e.target.value)}
-            />
-            <span id="current-version-hint">Enter the deployed version if you know it.</span>
-          </label>
-          <label>
-            To version
-            <input
-              className="details-input"
-              type="text"
-              value={toVersion}
-              placeholder="Enter the target version"
-              onChange={(e) => setToVersion(e.target.value)}
-            />
-          </label>
-          {transitionError && (
-            <p id="version-transition-error" className="version-transition-error" role="alert">
-              {transitionError}
-            </p>
-          )}
-        </fieldset>
+          </fieldset>
+        )}
 
         {/* Analyze button */}
         <div className="analyze-section">
