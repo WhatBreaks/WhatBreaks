@@ -3,6 +3,7 @@ import { getSystemHealth, checkHealth } from "../api/client";
 
 interface TopBarProps {
   breadcrumb: string[];
+  quietStatus?: boolean;
   onHelpClick?: () => void;
 }
 
@@ -22,7 +23,7 @@ function useNow() {
   return now;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ breadcrumb, onHelpClick }) => {
+export const TopBar: React.FC<TopBarProps> = ({ breadcrumb, quietStatus, onHelpClick }) => {
   const [status, setStatus] = useState<StatusState>({ api: "loading", core: "loading" });
   const now = useNow();
 
@@ -73,7 +74,7 @@ export const TopBar: React.FC<TopBarProps> = ({ breadcrumb, onHelpClick }) => {
   const coreLabel = status.core === "loading" ? "..." : status.core === "ok" ? "HEALTHY" : status.core === "warn" ? "DEGRADED" : "UNREACHABLE";
 
   return (
-    <div className="topbar" role="banner">
+    <div className={quietStatus ? "topbar topbar-quiet-status" : "topbar"} role="banner">
       {/* Breadcrumbs */}
       <nav className="topbar-breadcrumb" aria-label="Breadcrumb">
         {breadcrumb.map((crumb, i) => (
@@ -89,14 +90,14 @@ export const TopBar: React.FC<TopBarProps> = ({ breadcrumb, onHelpClick }) => {
       {/* Right side: status indicators + clock + help */}
       <div className="topbar-right">
         {/* API status */}
-        <div className="topbar-status" aria-label={`API status: ${apiLabel}`}>
+        <div className="topbar-status" title={`API status: ${apiLabel}`} role="group" aria-label={`API status: ${apiLabel}`}>
           <div className={`topbar-status-dot ${status.api === "ok" ? "ok" : status.api === "loading" ? "warn" : "err"}`} />
           <span className="topbar-status-label">API</span>
           <span className="topbar-status-value">[{apiLabel}]</span>
         </div>
 
         {/* Core Engine status */}
-        <div className="topbar-status" aria-label={`Core Engine status: ${coreLabel}`}>
+        <div className="topbar-status" title={`Core Engine status: ${coreLabel}`} role="group" aria-label={`Core Engine status: ${coreLabel}`}>
           <div className={`topbar-status-dot ${status.core === "ok" ? "ok" : status.core === "warn" ? "warn" : "err"}`} />
           <span className="topbar-status-label">Core Engine</span>
           <span className="topbar-status-value">[{coreLabel}]</span>

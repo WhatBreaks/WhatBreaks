@@ -141,15 +141,13 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({
   };
 
   const handleNodeClick = (node: GraphNode) => {
-    if (!shouldActivateNode(dragDistanceRef.current)) return;
+    if (!onSelectNode || !shouldActivateNode(dragDistanceRef.current)) return;
     setSelectedNodeId(node.id);
-    if (onSelectNode) {
-      onSelectNode({
-        provider: node.provider,
-        resource_type: node.type,
-        provider_id: node.providerId,
-      });
-    }
+    onSelectNode({
+      provider: node.provider,
+      resource_type: node.type,
+      provider_id: node.providerId,
+    });
   };
 
   const nodeById = useMemo(() => {
@@ -258,8 +256,8 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({
               {nodes.map((n) => (
                 <tr
                   key={n.id}
-                  onClick={() => handleNodeClick(n)}
-                  style={{ cursor: "pointer" }}
+                  onClick={onSelectNode ? () => handleNodeClick(n) : undefined}
+                  style={onSelectNode ? { cursor: "pointer" } : undefined}
                 >
                   <td className="cell-resource">
                     <span
@@ -533,14 +531,14 @@ export const DependencyGraph: React.FC<DependencyGraphProps> = ({
                     key={node.id}
                     className="graph-node-group"
                     transform={`translate(${node.x}, ${node.y})`}
-                    onClick={() => handleNodeClick(node)}
-                    style={{ cursor: "pointer" }}
-                    role="button"
+                    onClick={onSelectNode ? () => handleNodeClick(node) : undefined}
+                    style={onSelectNode ? { cursor: "pointer" } : undefined}
+                    role={onSelectNode ? "button" : undefined}
                     aria-label={`${node.name} (${node.type}) — ${tooltipStatus}`}
-                    tabIndex={0}
-                    onKeyDown={(e) => {
+                    tabIndex={onSelectNode ? 0 : undefined}
+                    onKeyDown={onSelectNode ? (e) => {
                       if (e.key === "Enter") handleNodeClick(node);
-                    }}
+                    } : undefined}
                   >
                     <title>{`${node.providerId} (${node.type})\nCluster: ${node.cluster || "default"}\nNamespace: ${node.namespace || "(cluster-scoped)"}\nStatus: ${tooltipStatus}`}</title>
 

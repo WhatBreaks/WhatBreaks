@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Sidebar } from "./components/Sidebar";
+import { ScopeSelectors, Sidebar } from "./components/Sidebar";
 import type { NavPage } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { InvestigatePage } from "./components/InvestigatePage";
@@ -52,40 +52,47 @@ export default function App() {
 
   const breadcrumb = BREADCRUMBS[activePage];
 
+  const scopeControls = (
+    <ScopeSelectors
+      workspaceId={workspaceId}
+      clusterId={clusterId}
+      clustersData={clustersData}
+      onWorkspaceChange={(ws) => {
+        setWorkspaceId(ws);
+        setInvestigateTarget(null);
+      }}
+      onClusterChange={(cl) => {
+        setClusterId(cl);
+        if (investigateTarget) {
+          const parsed = parseProviderID(investigateTarget.provider_id);
+          if (cl && cl !== "all" && parsed.cluster && parsed.cluster !== cl) {
+            setInvestigateTarget(null);
+          }
+        }
+      }}
+      onRefreshClusters={refreshClusters}
+    />
+  );
+
   return (
-    <div className="shell">
+    <div className={activePage === "investigate" ? "shell shell-investigate" : "shell"}>
       {/* ── Left sidebar ── */}
       <Sidebar
         activePage={activePage}
         onNavigate={setActivePage}
-        workspaceId={workspaceId}
-        clusterId={clusterId}
-        clustersData={clustersData}
-        onWorkspaceChange={(ws) => {
-          setWorkspaceId(ws);
-          setInvestigateTarget(null);
-        }}
-        onClusterChange={(cl) => {
-          setClusterId(cl);
-          if (investigateTarget) {
-            const parsed = parseProviderID(investigateTarget.provider_id);
-            if (cl && cl !== "all" && parsed.cluster && parsed.cluster !== cl) {
-              setInvestigateTarget(null);
-            }
-          }
-        }}
-        onRefreshClusters={refreshClusters}
+        scopeControls={scopeControls}
         userName="aaradhy"
       />
 
       {/* ── Main area ── */}
       <div className="main-area">
-        <TopBar breadcrumb={breadcrumb} />
+        <TopBar breadcrumb={breadcrumb} quietStatus={activePage === "investigate"} />
 
         <main className="page-content">
           <ErrorBoundary fallbackTitle="Page encounter an unexpected rendering error">
             {activePage === "investigate" && (
               <InvestigatePage
+                key={JSON.stringify([workspaceId, clusterId])}
                 workspaceId={workspaceId}
                 clusterId={clusterId}
                 initialResource={investigateTarget}

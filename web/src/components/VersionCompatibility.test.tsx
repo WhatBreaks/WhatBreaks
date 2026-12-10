@@ -18,12 +18,21 @@ const breaking: CompatibilityFinding = {
   },
 };
 
-function renderCompatibility(compatibility?: CompatibilityResult) {
-  return renderToStaticMarkup(React.createElement(VersionCompatibility, { compatibility }));
+function renderCompatibility(compatibility?: CompatibilityResult, requestedComponent?: string) {
+  return renderToStaticMarkup(React.createElement(VersionCompatibility, { compatibility, requestedComponent }));
 }
 
 test("omits the compatibility section for a legacy answer", () => {
   assert.equal(renderCompatibility(), "");
+});
+
+test("explains missing compatibility data for a submitted component", () => {
+  assert.match(renderCompatibility(undefined, "custom-component"), /No compatibility data is available for custom-component/);
+  assert.match(renderCompatibility({
+    status: "NO_PACK_FOR_COMPONENT",
+    findings: [],
+    reasons: [],
+  }, "custom-component"), /No compatibility data is available for custom-component/);
 });
 
 test("shows effects, claim text and the evidence link", () => {
@@ -50,6 +59,7 @@ test("distinguishes a missing pack from an inspected transition without findings
   });
   assert.match(missing, /No compatibility data for this component/);
   assert.doesNotMatch(missing, /breaking changes/i);
+  assert.doesNotMatch(missing, /Severity|Confidence|NO_PACK_FOR_COMPONENT/);
 
   const empty = renderCompatibility({
     status: "NO_FINDINGS",
@@ -92,4 +102,55 @@ test("shows the optional upgrade risk report as plain text", () => {
   assert.match(html, /Possible dependents of &lt;database&gt;/);
   assert.match(html, /report-consumer/);
   assert.doesNotMatch(html, /<database>/);
+  assert.doesNotMatch(html, /Severity|Confidence/);
+});
+
+test("shows structured upgrade risk ratings and the affected dependency path", () => {
+  const database = { provider: "kubernetes", resource_type: "Service", provider_id: "cluster/data/postgresql" };
+  const consumer = { provider: "kubernetes", resource_type: "Deployment", provider_id: "cluster/apps/report-consumer" };
+  const html = renderCompatibility({
+    status: "FINDINGS_FOUND",
+    findings: [breaking],
+    reasons: [],
+    upgrade_risk: {
+      severity: "HIGH",
+      confidence: "VERIFIED",
+      affected_resource_paths: [{
+        resources: [database, consumer],
+        relationships: [{ source: consumer, target: database, kind: "READS_FROM", category: "DATA" }],
+      }],
+      dependency_completeness: { is_complete: true, status: "COMPLETE" },
+    },
+  });
+  assert.match(html, />Severity: High</);
+  assert.match(html, />Confidence: Verified</);
+  assert.match(html, />Affected resources \(1\)</);
+  assert.match(html, /class="path-node target-node"[^>]*>postgresql</);
+  assert.match(html, /class="path-edge">READS_FROM</);
+  assert.match(html, /class="path-node"[^>]*>report-consumer</);
+  assert.doesNotMatch(html, /UPGRADE_RISK_(SEVERITY|CONFIDENCE)_|NO_PACK_FOR_COMPONENT|>Severity: HIGH<|>Confidence: VERIFIED</);
+  assert.doesNotMatch(html, /Dependency completeness/);
+});
+
+test("shows incomplete dependency traversal and an empty affected paths list", () => {
+  const html = renderCompatibility({
+    status: "FINDINGS_FOUND",
+    findings: [breaking],
+    reasons: [],
+    upgrade_risk: {
+      severity: "UNKNOWN",
+      confidence: "INFERRED",
+      affected_resource_paths: [],
+      dependency_completeness: {
+        is_complete: false,
+        status: "PARTIAL",
+        reasons: ["Discovery was partial", "Some graph edges were unavailable"],
+      },
+    },
+  });
+  assert.match(html, />Severity: Unknown</);
+  assert.match(html, />Confidence: Inferred</);
+  assert.match(html, /No affected dependents were found in the observed graph/);
+  assert.match(html, /Dependency completeness: PARTIAL/);
+  assert.match(html, /Discovery was partial, Some graph edges were unavailable/);
 });

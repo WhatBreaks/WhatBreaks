@@ -127,11 +127,22 @@ export interface CompatibilityFinding {
   };
 }
 
+export type UpgradeRiskSeverity = "UNKNOWN" | "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "UNSPECIFIED";
+export type UpgradeRiskConfidence = "VERIFIED" | "INFERRED" | "CONFLICTING" | "UNKNOWN" | "UNSPECIFIED";
+
+export interface UpgradeRiskDetails {
+  severity: UpgradeRiskSeverity;
+  confidence: UpgradeRiskConfidence;
+  affected_resource_paths: ImpactPath[];
+  dependency_completeness?: AnalysisCompleteness;
+}
+
 export interface CompatibilityResult {
   status: "FINDINGS_FOUND" | "NO_FINDINGS" | "NO_PACK_FOR_COMPONENT" | "UNSPECIFIED";
   findings: CompatibilityFinding[];
   reasons: string[];
   upgrade_risk_report?: string;
+  upgrade_risk?: UpgradeRiskDetails;
 }
 
 export interface ImpactRequest {

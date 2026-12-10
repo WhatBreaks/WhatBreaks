@@ -143,6 +143,15 @@ type CompatibilityResult struct {
 	Findings          []CompatibilityFinding `json:"findings"`
 	Reasons           []string               `json:"reasons"`
 	UpgradeRiskReport string                 `json:"upgrade_risk_report,omitempty"`
+	UpgradeRisk       *UpgradeRiskDetails    `json:"upgrade_risk,omitempty"`
+}
+
+// UpgradeRiskDetails keeps evidence-based ratings and observed candidate paths machine-readable.
+type UpgradeRiskDetails struct {
+	Severity               string                `json:"severity"`
+	Confidence             string                `json:"confidence"`
+	AffectedResourcePaths  []ImpactPath          `json:"affected_resource_paths"`
+	DependencyCompleteness *AnalysisCompleteness `json:"dependency_completeness,omitempty"`
 }
 
 // ImpactAnswer is the complete deterministic, explainable answer returned by the Answer Engine.

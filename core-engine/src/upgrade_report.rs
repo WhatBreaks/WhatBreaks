@@ -7,6 +7,19 @@ use crate::{
     VersionTransition,
 };
 
+/// Severity supported by the matched upgrade evidence and observed topology.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum UpgradeRiskSeverity {
+    /// The evidence or topology cannot support a rating.
+    Unknown,
+    /// Verified non-breaking findings only.
+    Low,
+    /// A verified breaking finding with direct dependents.
+    Medium,
+    /// A verified breaking finding with indirect dependents.
+    High,
+}
+
 /// A human-readable report over one transition and its core-engine results.
 ///
 /// Pass the assessment from [`crate::analyze_version_compatibility`] and the
@@ -44,6 +57,22 @@ impl<'a> UpgradeRiskReport<'a> {
             transition,
             assessment,
             impact,
+        }
+    }
+
+    /// Rate the matching evidence, limited to the observed graph and traversal depth.
+    /// Criticality is unavailable here, so this rubric never produces a critical rating.
+    pub fn severity(&self) -> UpgradeRiskSeverity {
+        if self.assessment.status != FindingStatus::Verified {
+            return UpgradeRiskSeverity::Unknown;
+        }
+        if self.assessment.breaking_claims.is_empty() {
+            return UpgradeRiskSeverity::Low;
+        }
+        match self.impact.filter(|impact| impact.is_complete()) {
+            Some(impact) if impact.summary.indirect_count > 0 => UpgradeRiskSeverity::High,
+            Some(impact) if impact.summary.direct_count > 0 => UpgradeRiskSeverity::Medium,
+            _ => UpgradeRiskSeverity::Unknown,
         }
     }
 }
@@ -168,10 +197,10 @@ impl Display for UpgradeRiskReport<'_> {
 mod tests {
     use super::*;
     use crate::{
-        analyze_version_compatibility, candidate_dependency_impact, ClaimEffect,
-        DottedNumericOrdering, Graph, KnowledgeEvidence, KnowledgeEvidenceId, ProvenanceStore,
-        Provider, Relationship, RelationshipKind, ResourceIdentity, ResourceKind, SourceAuthority,
-        SourceRef, VersionRange, VersionRef,
+        analyze_version_compatibility, candidate_dependency_impact, AnalysisCompleteness,
+        ClaimEffect, DottedNumericOrdering, Graph, KnowledgeEvidence, KnowledgeEvidenceId,
+        ProvenanceStore, Provider, Relationship, RelationshipKind, ResourceIdentity, ResourceKind,
+        SourceAuthority, SourceRef, VersionRange, VersionRef,
     };
     use std::num::NonZeroUsize;
 
@@ -220,6 +249,90 @@ mod tests {
             )
         });
         UpgradeRiskReport::new(&transition, &assessment, impact.as_ref()).to_string()
+    }
+
+    #[test]
+    fn scores_only_verified_findings_and_adequate_topology() {
+        use UpgradeRiskSeverity::*;
+
+        let transition = VersionTransition::new(
+            "example",
+            VersionRef::known("semver", "1.0"),
+            VersionRef::known("semver", "2.0"),
+        );
+        let records = [claim("breaking", ClaimEffect::Breaking)];
+        let assessment =
+            analyze_version_compatibility(&transition, &records, &DottedNumericOrdering);
+        let mut graph = Graph::new();
+        let target = resource("upgraded");
+        let direct = resource("api");
+        let indirect = resource("web");
+        for node in [&target, &direct, &indirect] {
+            graph.add_observed_resource(node.clone());
+        }
+        for (source, destination) in [(&direct, &target), (&indirect, &direct)] {
+            graph.add_relationship(Relationship::new(
+                source.clone(),
+                destination.clone(),
+                RelationshipKind::DEPENDS_ON,
+            ));
+        }
+        let impact_at = |depth| {
+            candidate_dependency_impact(
+                &assessment,
+                &target,
+                NonZeroUsize::new(depth).unwrap(),
+                &graph,
+                &ProvenanceStore::new(),
+                &[],
+            )
+            .unwrap()
+        };
+        let direct_impact = impact_at(1);
+        let mut indirect_impact = impact_at(2);
+        assert_eq!(
+            UpgradeRiskReport::new(&transition, &assessment, Some(&direct_impact)).severity(),
+            Medium,
+        );
+        assert_eq!(
+            UpgradeRiskReport::new(&transition, &assessment, Some(&indirect_impact)).severity(),
+            High,
+        );
+        indirect_impact.completeness =
+            AnalysisCompleteness::partial(vec!["missing observation".into()]);
+        assert_eq!(
+            UpgradeRiskReport::new(&transition, &assessment, Some(&indirect_impact)).severity(),
+            Unknown,
+        );
+        assert_eq!(
+            UpgradeRiskReport::new(&transition, &assessment, None).severity(),
+            Unknown,
+        );
+
+        let non_breaking = [claim("non-breaking", ClaimEffect::NonBreaking)];
+        let conflicting = [records[0].clone(), non_breaking[0].clone()];
+        for (records, severity) in [
+            (&non_breaking[..], Low),
+            (&conflicting[..], Unknown),
+            (&[][..], Unknown),
+        ] {
+            let assessment =
+                analyze_version_compatibility(&transition, records, &DottedNumericOrdering);
+            assert_eq!(
+                UpgradeRiskReport::new(&transition, &assessment, None).severity(),
+                severity,
+            );
+        }
+        let inferred = VersionTransition::new(
+            "example",
+            VersionRef::inferred("semver", "1.0"),
+            VersionRef::known("semver", "2.0"),
+        );
+        let assessment = analyze_version_compatibility(&inferred, &records, &DottedNumericOrdering);
+        assert_eq!(
+            UpgradeRiskReport::new(&inferred, &assessment, Some(&direct_impact)).severity(),
+            Unknown,
+        );
     }
 
     #[test]
