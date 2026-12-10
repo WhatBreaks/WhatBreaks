@@ -540,6 +540,7 @@ body {
   grid-column: 1 / -2;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: 10px;
   min-width: 0;
   margin: 0;
@@ -552,6 +553,12 @@ body {
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 600;
+}
+
+.version-transition-component {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
 }
 
 .version-transition label {
