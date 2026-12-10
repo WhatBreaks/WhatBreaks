@@ -34,6 +34,7 @@ import { analyzeImpact, listResources, listDependencies } from "../api/client";
 import { DependencyGraph } from "./DependencyGraph";
 import { VersionCompatibility } from "./ImpactResultView";
 import { parseProviderID, resourceKey, sameResourceIdentity } from "../utils/resource";
+import { validateVersionTransition } from "../utils/versionTransition";
 
 // ── Tab definitions ─────────────────────────────────────────────────────────
 type TabId = "impacted" | "paths" | "evidence" | "assumptions" | "limitations" | "diagnostics";
@@ -343,6 +344,12 @@ const RelationshipsTable: React.FC<{
   );
 };
 
+function matchesResource(resource: ResourceItem, query: string): boolean {
+  const search = query.trim().toLowerCase();
+  return [resource.provider_id, resource.resource_type, resource.provider]
+    .some((value) => value.toLowerCase().includes(search));
+}
+
 // ── Main InvestigatePage ──────────────────────────────────────────────────────
 export interface InvestigatePageProps {
   workspaceId: string;
@@ -356,6 +363,8 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   initialResource,
 }) => {
   // Resources & Dependencies
+  const resourceScope = JSON.stringify([workspaceId, clusterId]);
+  const [loadedResourceScope, setLoadedResourceScope] = useState("");
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [dependencies, setDependencies] = useState<DependencyRelationship[]>([]);
   const [loadingResources, setLoadingResources] = useState(false);
@@ -371,14 +380,18 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   // Change form
   const [changeType, setChangeType] = useState<ChangeType>("DELETE");
   const [details, setDetails] = useState("");
-  const [component, setComponent] = useState("");
+  const [componentSelection, setComponentSelection] = useState({ choice: "", scope: "" });
+  const componentChoice = componentSelection.choice;
+  const [componentSearch, setComponentSearch] = useState("");
+  const [otherComponent, setOtherComponent] = useState("");
   const [fromVersion, setFromVersion] = useState("");
   const [toVersion, setToVersion] = useState("");
-  const [transitionError, setTransitionError] = useState(false);
+  const [validateTransition, setValidateTransition] = useState(false);
 
   // Analysis
   const [analyzing, setAnalyzing] = useState(false);
-  const [answer, setAnswer] = useState<ImpactAnswer | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<{ answer: ImpactAnswer; component?: string } | null>(null);
+  const answer = analysisResult?.answer ?? null;
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysisTime, setAnalysisTime] = useState<Date | null>(null);
 
@@ -403,7 +416,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     if (initialResource) {
       setSelectedResource(initialResource);
       setSearchText(initialResource.provider_id);
-      setAnswer(null);
+      setAnalysisResult(null);
       setAnalysisError(null);
     }
   }, [initialResource]);
@@ -423,6 +436,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
         ]);
         if (active) {
           setResources(res.resources);
+          setLoadedResourceScope(resourceScope);
           setDependencies(deps.relationships || []);
         }
       } catch (e) {
@@ -440,7 +454,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     return () => {
       active = false;
     };
-  }, [workspaceId, clusterId]);
+  }, [workspaceId, clusterId, resourceScope]);
 
   // Validate selected resource against cluster boundary whenever clusterId changes
   useEffect(() => {
@@ -450,7 +464,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
       // Invalidate stale selection from a different cluster
       setSelectedResource(null);
       setSearchText("");
-      setAnswer(null);
+      setAnalysisResult(null);
       setAnalysisError(null);
     }
   }, [clusterId, selectedResource]);
@@ -471,30 +485,35 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // Filtered resources for the search box
-  const filteredResources = useMemo(() => {
-    return resources.filter((r) => {
-      // Cluster boundary check
-      if (clusterId && clusterId !== "all") {
-        const parsed = parseProviderID(r.provider_id);
-        if (parsed.cluster && parsed.cluster !== clusterId) {
-          return false;
-        }
-      }
-      if (!searchText.trim()) return true;
-      const q = searchText.toLowerCase();
-      return (
-        r.provider_id.toLowerCase().includes(q) ||
-        r.resource_type.toLowerCase().includes(q) ||
-        r.provider.toLowerCase().includes(q)
-      );
+  const scopedResources = useMemo(() => {
+    if (loadedResourceScope !== resourceScope) return [];
+    return resources.filter((resource) => {
+      const { cluster } = parseProviderID(resource.provider_id);
+      return !clusterId || clusterId === "all" || !cluster || cluster === clusterId;
     });
-  }, [resources, clusterId, searchText]);
+  }, [resources, clusterId, loadedResourceScope, resourceScope]);
+
+  const filteredResources = scopedResources.filter((resource) => matchesResource(resource, searchText));
+  const componentResource = componentSelection.scope === resourceScope
+    ? scopedResources.find((resource) => resourceKey(resource) === componentChoice)
+    : undefined;
+  const componentUnavailable = Boolean(componentChoice && componentChoice !== "other" && !componentResource);
+  const componentOptions = scopedResources.filter((resource) =>
+    resourceKey(resource) === componentChoice || matchesResource(resource, componentSearch),
+  );
+  const transitionValidation = validateVersionTransition(
+    componentChoice, componentResource, otherComponent, fromVersion, toVersion,
+  );
+  const transitionError = validateTransition || componentUnavailable
+    ? transitionValidation.error
+    : undefined;
+
+  const otherComponentInvalid = componentChoice === "other" && validateTransition && !otherComponent.trim();
 
   const handleSelectChangeType = (ct: ChangeType) => {
     setChangeType(ct);
     if (answer && answer.change_assessment?.change_type && answer.change_assessment.change_type !== ct) {
-      setAnswer(null); // Invalidate results if user switches to a different proposed change type
+      setAnalysisResult(null); // Invalidate results if user switches to a different proposed change type
     }
   };
 
@@ -502,25 +521,30 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     setSelectedResource(res);
     setSearchText(res.provider_id);
     setDropdownOpen(false);
-    setAnswer(null);
+    setAnalysisResult(null);
     setAnalysisError(null);
   }, []);
 
+  const handleSelectComponent = (choice: string) => {
+    setComponentSelection({ choice, scope: resourceScope });
+    setComponentSearch("");
+    setOtherComponent("");
+    setFromVersion("");
+    setToVersion("");
+    setValidateTransition(false);
+  };
+
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedResource) return;
-    const transition = {
-      component: component.trim(),
-      from_version: fromVersion.trim(),
-      to_version: toVersion.trim(),
-    };
-    setAnalysisError(null);
-    if (!transition.component && (transition.from_version || transition.to_version)) {
-      setAnswer(null);
-      setTransitionError(true);
+    setValidateTransition(true);
+    if (transitionValidation.error) {
+      setAnalysisResult(null);
+      setAnalysisError(null);
       return;
     }
-    setTransitionError(false);
+    if (!selectedResource || analyzing) return;
+
+    setAnalysisError(null);
     setAnalyzing(true);
     try {
       const req: ImpactRequest = {
@@ -536,15 +560,15 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
           change_type: changeType,
           details: details.trim() || undefined,
         },
-        version_transition: transition.component ? transition : undefined,
+        version_transition: transitionValidation.transition,
       };
       const res = await analyzeImpact(req);
-      setAnswer(res);
+      setAnalysisResult({ answer: res, component: req.version_transition?.component });
       setAnalysisTime(new Date());
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Analysis failed";
       setAnalysisError(msg);
-      setAnswer(null);
+      setAnalysisResult(null);
     } finally {
       setAnalyzing(false);
     }
@@ -720,28 +744,64 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
 
         <fieldset className="version-transition">
           <legend>Version transition (optional)</legend>
-          <label>
-            Component
-            <input
-              className="details-input"
-              type="text"
-              value={component}
-              aria-invalid={transitionError || undefined}
-              aria-describedby={transitionError ? "version-transition-error" : undefined}
-              onChange={(e) => {
-                setComponent(e.target.value);
-                setTransitionError(false);
-              }}
-            />
-          </label>
+          <div className="version-transition-component">
+            <label>
+              Search components
+              <input
+                className="details-input"
+                type="search"
+                value={componentSearch}
+                onChange={(e) => setComponentSearch(e.target.value)}
+              />
+            </label>
+            <label>
+              Component
+              <select
+                className="details-input"
+                value={componentUnavailable ? "unavailable" : componentChoice}
+                aria-invalid={componentUnavailable || undefined}
+                aria-describedby={transitionError ? "version-transition-error" : undefined}
+                onChange={(e) => handleSelectComponent(e.target.value)}
+              >
+                <option value="">Select a component</option>
+                {componentUnavailable && <option value="unavailable" disabled>Previous component unavailable</option>}
+                {componentOptions.map((resource) => {
+                  const { cluster, namespace, name } = parseProviderID(resource.provider_id);
+                  const key = resourceKey(resource);
+                  const label = [cluster, namespace, name].filter(Boolean).join("/");
+                  return <option key={key} value={key}>{label} · {resource.resource_type} · {resource.provider}</option>;
+                })}
+                <option value="other">Other...</option>
+              </select>
+            </label>
+            {componentSearch.trim() && componentOptions.length === 0 && (
+              <small>No matching resources.</small>
+            )}
+            {componentChoice === "other" && (
+              <label>
+                Component name
+                <input
+                  className="details-input"
+                  type="text"
+                  value={otherComponent}
+                  aria-invalid={otherComponentInvalid || undefined}
+                  aria-describedby={otherComponentInvalid ? "version-transition-error" : undefined}
+                  onChange={(e) => setOtherComponent(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
           <label>
             From version
             <input
               className="details-input"
               type="text"
               value={fromVersion}
+              placeholder="Version unavailable from discovery"
+              aria-describedby="current-version-hint"
               onChange={(e) => setFromVersion(e.target.value)}
             />
+            <span id="current-version-hint">Enter the deployed version if you know it.</span>
           </label>
           <label>
             To version
@@ -749,12 +809,13 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
               className="details-input"
               type="text"
               value={toVersion}
+              placeholder="Enter the target version"
               onChange={(e) => setToVersion(e.target.value)}
             />
           </label>
           {transitionError && (
             <p id="version-transition-error" className="version-transition-error" role="alert">
-              Enter a component to check version compatibility.
+              {transitionError}
             </p>
           )}
         </fieldset>
@@ -1116,7 +1177,10 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
             </div>
           </div>
 
-          <VersionCompatibility compatibility={answer.compatibility} />
+          <VersionCompatibility
+            compatibility={answer.compatibility}
+            requestedComponent={analysisResult?.component}
+          />
 
           {/* Dependency Graph */}
           <DependencyGraph
