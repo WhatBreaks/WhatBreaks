@@ -16,8 +16,6 @@ import {
   AlertTriangle,
   GitBranch,
   Database,
-  AlertCircle,
-  ChevronRight,
   ShieldAlert,
   CheckCircle,
   HelpCircle,
@@ -27,7 +25,6 @@ import type {
   ImpactAnswer,
   ImpactRequest,
   ResourceItem,
-  ResourceIdentity,
   DependencyRelationship,
 } from "../types";
 import { analyzeImpact, listResources, listDependencies } from "../api/client";
@@ -46,10 +43,7 @@ interface Tab {
 }
 
 // ── Impacted Resources Table ─────────────────────────────────────────────────
-const ImpactedTable: React.FC<{
-  answer: ImpactAnswer;
-  onSelectResource?: (res: ResourceIdentity) => void;
-}> = ({ answer, onSelectResource }) => {
+const ImpactedTable: React.FC<{ answer: ImpactAnswer }> = ({ answer }) => {
   if (answer.impacted_resources.length === 0) {
     return (
       <div className="empty-state">
@@ -74,7 +68,6 @@ const ImpactedTable: React.FC<{
             <th>Cluster</th>
             <th>Impact Nature</th>
             <th>Hops</th>
-            <th style={{ width: 24 }}></th>
           </tr>
         </thead>
         <tbody>
@@ -88,11 +81,7 @@ const ImpactedTable: React.FC<{
             const isDirect = ir.depth === 1;
 
             return (
-              <tr
-                key={i}
-                onClick={() => onSelectResource && onSelectResource(ir.resource)}
-                style={{ cursor: onSelectResource ? "pointer" : "default" }}
-              >
+              <tr key={i}>
                 <td>
                   <div className="cell-resource">
                     <Database size={12} style={{ color: "var(--text-dim)", flexShrink: 0 }} />
@@ -113,9 +102,6 @@ const ImpactedTable: React.FC<{
                   <span className={`risk-badge ${isDirect ? "high" : "medium"}`}>
                     {isDirect ? "DIRECT" : `${ir.depth} HOPS`}
                   </span>
-                </td>
-                <td>
-                  <ChevronRight size={12} style={{ color: "var(--text-dim)" }} />
                 </td>
               </tr>
             );
@@ -260,90 +246,6 @@ const DiagnosticsTab: React.FC<{ diagnostics?: import("../types").DiagnosticItem
   );
 };
 
-// ── Topological Relationships Table (Exploration Mode) ──────────────────────
-const RelationshipsTable: React.FC<{
-  title: string;
-  relationships: DependencyRelationship[];
-  isIncoming: boolean;
-  onSelectResource: (res: ResourceIdentity) => void;
-}> = ({ title, relationships, isIncoming, onSelectResource }) => {
-  if (relationships.length === 0) {
-    return (
-      <div className="empty-state" style={{ padding: "24px 0" }}>
-        <div className="empty-state-title">No {title.toLowerCase()} discovered</div>
-        <div className="empty-state-sub">
-          {isIncoming
-            ? "No other resources are observed depending directly on this resource."
-            : "This resource does not observe any direct outgoing dependencies."}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ overflowX: "auto" }}>
-      <table className="impact-table">
-        <thead>
-          <tr>
-            <th>Connected Resource</th>
-            <th>Type</th>
-            <th>Namespace</th>
-            <th>Cluster</th>
-            <th>Relationship Kind</th>
-            <th style={{ width: 24 }}></th>
-          </tr>
-        </thead>
-        <tbody>
-          {relationships.map((rel, i) => {
-            const peer = isIncoming ? rel.source : rel.target;
-            const parsed = parseProviderID(peer.provider_id);
-            return (
-              <tr
-                key={i}
-                onClick={() => onSelectResource(peer)}
-                style={{ cursor: "pointer" }}
-                title={`Explore ${peer.provider_id}`}
-              >
-                <td>
-                  <div className="cell-resource">
-                    <Database size={12} style={{ color: "var(--text-dim)", flexShrink: 0 }} />
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, fontWeight: 500 }}>
-                      {parsed.name}
-                    </span>
-                  </div>
-                </td>
-                <td className="type-label">{peer.resource_type}</td>
-                <td style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-secondary)" }}>
-                  {parsed.namespace || "—"}
-                </td>
-                <td style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)" }}>
-                  {parsed.cluster || "—"}
-                </td>
-                <td>
-                  <span
-                    className="risk-badge low"
-                    style={{
-                      background: "rgba(255,255,255,0.06)",
-                      color: "var(--text-primary)",
-                      fontFamily: "var(--font-mono)",
-                      fontSize: 10,
-                    }}
-                  >
-                    {isIncoming ? `← ${rel.kind}` : `${rel.kind} →`}
-                  </span>
-                </td>
-                <td>
-                  <ChevronRight size={12} style={{ color: "var(--text-dim)" }} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-};
-
 function matchesResource(resource: ResourceItem, query: string): boolean {
   const search = query.trim().toLowerCase();
   return [resource.provider_id, resource.resource_type, resource.provider]
@@ -355,12 +257,14 @@ export interface InvestigatePageProps {
   workspaceId: string;
   clusterId: string;
   initialResource?: ResourceItem | null;
+  scopeControls?: React.ReactNode;
 }
 
 export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   workspaceId,
   clusterId,
   initialResource,
+  scopeControls,
 }) => {
   // Resources & Dependencies
   const resourceScope = JSON.stringify([workspaceId, clusterId]);
@@ -390,6 +294,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
 
   // Analysis
   const [analyzing, setAnalyzing] = useState(false);
+  const analysisRun = useRef(0);
   const [analysisResult, setAnalysisResult] = useState<{ answer: ImpactAnswer; component?: string } | null>(null);
   const answer = analysisResult?.answer ?? null;
   const [analysisError, setAnalysisError] = useState<string | null>(null);
@@ -397,23 +302,11 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
 
   // Tabs
   const [activeTab, setActiveTab] = useState<TabId>("impacted");
-  const [explorationTab, setExplorationTab] = useState<"incoming" | "outgoing">("incoming");
-
-  // Immediate neighborhood computation for exploration
-  const targetKey = selectedResource ? resourceKey(selectedResource) : "";
-  const incomingDependencies = useMemo(() => {
-    if (!targetKey) return [];
-    return dependencies.filter((d) => resourceKey(d.target) === targetKey);
-  }, [dependencies, targetKey]);
-
-  const outgoingDependencies = useMemo(() => {
-    if (!targetKey) return [];
-    return dependencies.filter((d) => resourceKey(d.source) === targetKey);
-  }, [dependencies, targetKey]);
-
   // Sync initialResource if prop updates
   useEffect(() => {
     if (initialResource) {
+      analysisRun.current += 1;
+      setAnalyzing(false);
       setSelectedResource(initialResource);
       setSearchText(initialResource.provider_id);
       setAnalysisResult(null);
@@ -462,6 +355,8 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     const parsed = parseProviderID(selectedResource.provider_id);
     if (clusterId && clusterId !== "all" && parsed.cluster && parsed.cluster !== clusterId) {
       // Invalidate stale selection from a different cluster
+      analysisRun.current += 1;
+      setAnalyzing(false);
       setSelectedResource(null);
       setSearchText("");
       setAnalysisResult(null);
@@ -512,12 +407,14 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
 
   const handleSelectChangeType = (ct: ChangeType) => {
     setChangeType(ct);
-    if (answer && answer.change_assessment?.change_type && answer.change_assessment.change_type !== ct) {
-      setAnalysisResult(null); // Invalidate results if user switches to a different proposed change type
-    }
+    analysisRun.current += 1;
+    setAnalyzing(false);
+    setAnalysisResult(null);
   };
 
   const handleSelectResource = useCallback((res: ResourceItem) => {
+    analysisRun.current += 1;
+    setAnalyzing(false);
     setSelectedResource(res);
     setSearchText(res.provider_id);
     setDropdownOpen(false);
@@ -545,6 +442,8 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     if (!selectedResource || analyzing) return;
 
     setAnalysisError(null);
+    const run = ++analysisRun.current;
+    setAnalysisResult(null);
     setAnalyzing(true);
     try {
       const req: ImpactRequest = {
@@ -562,15 +461,21 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
         },
         version_transition: transitionValidation.transition,
       };
-      const res = await analyzeImpact(req);
-      setAnalysisResult({ answer: res, component: req.version_transition?.component });
+      const [result] = await Promise.allSettled([
+        analyzeImpact(req),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 700)),
+      ]);
+      if (run !== analysisRun.current) return;
+      if (result.status === "rejected") throw result.reason;
+
+      setAnalysisResult({ answer: result.value, component: req.version_transition?.component });
       setAnalysisTime(new Date());
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Analysis failed";
       setAnalysisError(msg);
       setAnalysisResult(null);
     } finally {
-      setAnalyzing(false);
+      if (run === analysisRun.current) setAnalyzing(false);
     }
   };
 
@@ -610,19 +515,19 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   return (
     <div className="investigate-page">
       {/* ── Heading ── */}
-      <div className="page-section-label">Impact Analysis</div>
       <h1 className="page-heading">What breaks if I change this resource?</h1>
       <p className="page-subtitle">
-        Select a resource, propose an operational change, and evaluate deterministic propagation across your cluster.
+        See which resources could be affected by a proposed change.
       </p>
 
       {/* ── Analysis form ── */}
       <form className="analysis-form" onSubmit={handleAnalyze}>
         {/* 1. Target resource */}
-        <div className="form-section">
+        <div className="form-section target-section">
           <div className="form-section-label">
-            1. Target Resource {clusterId && clusterId !== "all" && `[${clusterId}]`}
+            1. Target resource
           </div>
+          {scopeControls && <div className="investigate-scope">{scopeControls}</div>}
           <div className="resource-search-wrap" style={{ position: "relative" }}>
             <Search size={13} className="resource-search-icon" />
             <input
@@ -638,7 +543,13 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
               onChange={(e) => {
                 setSearchText(e.target.value);
                 setDropdownOpen(true);
-                if (!e.target.value) setSelectedResource(null);
+                if (selectedResource) {
+                  analysisRun.current += 1;
+                  setAnalyzing(false);
+                  setSelectedResource(null);
+                  setAnalysisResult(null);
+                  setAnalysisError(null);
+                }
               }}
               onFocus={() => setDropdownOpen(true)}
               aria-label="Search and select a target resource"
@@ -743,7 +654,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
         </div>
 
         <fieldset className="version-transition">
-          <legend>Version transition (optional)</legend>
+          <legend className="form-section-label">4. Version transition (optional)</legend>
           <div className="version-transition-component">
             <label>
               Search components
@@ -848,227 +759,26 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
         </div>
       )}
 
-      {/* ── Loading state ── */}
-      {analyzing && (
-        <div className="empty-state" style={{ padding: "40px 0" }}>
-          <span className="loading-dots">
-            <span className="loading-dot" />
-            <span className="loading-dot" />
-            <span className="loading-dot" />
-          </span>
-          <div className="empty-state-title">Traversing dependency graph…</div>
-          <div className="empty-state-sub">
-            Evaluating multi-hop propagation paths and synthesizing factual evidence.
+      {!answer && !analysisError && (
+        <section className="investigate-graph-state" aria-label="Dependency graph" role="status">
+          {analyzing ? (
+            <span className="loading-dots" aria-hidden="true">
+              <span className="loading-dot" />
+              <span className="loading-dot" />
+              <span className="loading-dot" />
+            </span>
+          ) : <GitBranch size={20} aria-hidden="true" />}
+          <div>
+            <h2>{analyzing ? "Analyzing impact…" : "Dependency graph"}</h2>
+            <p>
+              {analyzing
+                ? "Checking which dependencies could be affected."
+                : selectedResource
+                  ? "Run Analyze Impact to see which resources could be affected."
+                  : "Choose a target resource, then run Analyze Impact."}
+            </p>
           </div>
-        </div>
-      )}
-
-      {/* ── Initial empty state (when no resource selected) ── */}
-      {!analyzing && !selectedResource && !analysisError && (
-        <div className="empty-state" style={{ padding: "40px 0", opacity: 0.7 }}>
-          <AlertCircle size={28} style={{ color: "var(--text-dim)" }} />
-          <div className="empty-state-title">Select a resource to explore relationships and analyze impact</div>
-          <div className="empty-state-sub">
-            {clusterId && clusterId !== "all"
-              ? `Currently scoped to cluster ${clusterId}. Select an infrastructure component above.`
-              : "Select a discovered infrastructure resource above to inspect its topology or evaluate potential blast radius."}
-          </div>
-        </div>
-      )}
-
-      {/* ── Resource Exploration Mode (Resource selected, no impact simulation run yet) ── */}
-      {!analyzing && selectedResource && !answer && (
-        <div className="results-section">
-          {/* Header */}
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-              <div>
-                <div className="page-section-label" style={{ marginBottom: 2 }}>Resource Exploration</div>
-                <div className="results-resource-name">
-                  {parsedTarget?.name || selectedResource.provider_id}
-                </div>
-                <div className="results-resource-meta">
-                  <span>{selectedResource.resource_type}</span>
-                  {parsedTarget?.cluster && (
-                    <>
-                      <span className="results-meta-sep">|</span>
-                      <span>cluster: {parsedTarget.cluster}</span>
-                    </>
-                  )}
-                  {parsedTarget?.namespace && (
-                    <>
-                      <span className="results-meta-sep">|</span>
-                      <span>namespace: {parsedTarget.namespace}</span>
-                    </>
-                  )}
-                  <span className="results-meta-sep">|</span>
-                  <span style={{ color: "var(--text-dim)" }}>{selectedResource.provider_id}</span>
-                </div>
-              </div>
-              <div className="results-status">
-                <span
-                  className="risk-badge low"
-                  style={{
-                    background: "rgba(255,255,255,0.08)",
-                    color: "var(--text-primary)",
-                    border: "1px solid var(--border)",
-                    fontSize: 10,
-                  }}
-                >
-                  EXPLORATION MODE
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Exploration guidance banner */}
-          <div
-            style={{
-              background: "rgba(255, 255, 255, 0.03)",
-              border: "1px solid var(--border)",
-              color: "var(--text-secondary)",
-              padding: "10px 14px",
-              marginBottom: 16,
-              fontSize: 12,
-              display: "flex",
-              gap: 10,
-              alignItems: "center",
-            }}
-          >
-            <HelpCircle size={16} style={{ flexShrink: 0, color: "var(--text-dim)" }} />
-            <div>
-              <strong>Topology Exploration:</strong> Showing immediate incoming and outgoing relationships for this resource.
-              Connected resources are neutral dependencies and not marked as impacted. To simulate potential blast radius for an operational change, choose a change type above and click <strong>Analyze Impact</strong>.
-            </div>
-          </div>
-
-          {/* Summary Stats for Exploration */}
-          <div className="summary-grid">
-            <div className="summary-stat">
-              <GitBranch size={20} className="summary-stat-icon" />
-              <div className="summary-stat-body">
-                <div className="summary-stat-value">{incomingDependencies.length}</div>
-                <div className="summary-stat-label">Inbound Dependents</div>
-                <div style={{ fontSize: 10, color: "var(--text-dim)", marginTop: 2 }}>
-                  Resources calling or depending on target
-                </div>
-              </div>
-            </div>
-            <div className="summary-stat">
-              <Database size={20} className="summary-stat-icon" />
-              <div className="summary-stat-body">
-                <div className="summary-stat-value">{outgoingDependencies.length}</div>
-                <div className="summary-stat-label">Outbound Dependencies</div>
-                <div style={{ fontSize: 10, color: "var(--text-dim)", marginTop: 2 }}>
-                  Direct services and configs consumed
-                </div>
-              </div>
-            </div>
-            <div className="summary-stat">
-              <Database size={20} className="summary-stat-icon" />
-              <div className="summary-stat-body">
-                <div className="summary-stat-value">
-                  {incomingDependencies.length + outgoingDependencies.length}
-                </div>
-                <div className="summary-stat-label">Total Connected Edges</div>
-                <div style={{ fontSize: 10, color: "var(--text-dim)", marginTop: 2 }}>
-                  Discovered topological linkages
-                </div>
-              </div>
-            </div>
-            <div className="summary-stat">
-              <HelpCircle size={20} className="summary-stat-icon" />
-              <div className="summary-stat-body">
-                <div className="summary-stat-value">Neutral</div>
-                <div className="summary-stat-label">Impact Status</div>
-                <div style={{ fontSize: 10, color: "var(--text-dim)", marginTop: 2 }}>
-                  Click Analyze Impact to simulate
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Dependency Graph in Exploration Mode */}
-          <DependencyGraph
-            target={selectedResource}
-            answer={null}
-            allRelationships={dependencies}
-            onSelectNode={(nodeId) => {
-              const found = resources.find((r) => sameResourceIdentity(r, nodeId));
-              handleSelectResource(
-                found || {
-                  provider: nodeId.provider,
-                  resource_type: nodeId.resource_type,
-                  provider_id: nodeId.provider_id,
-                  first_observed_at: "",
-                  last_observed_at: "",
-                }
-              );
-            }}
-          />
-
-          {/* Exploration Relationships Tabs */}
-          <div className="results-tabs">
-            <div className="tab-bar" role="tablist" aria-label="Topological relationships">
-              <button
-                className={`tab-btn${explorationTab === "incoming" ? " active" : ""}`}
-                role="tab"
-                aria-selected={explorationTab === "incoming"}
-                onClick={() => setExplorationTab("incoming")}
-              >
-                Inbound Dependents ({incomingDependencies.length})
-              </button>
-              <button
-                className={`tab-btn${explorationTab === "outgoing" ? " active" : ""}`}
-                role="tab"
-                aria-selected={explorationTab === "outgoing"}
-                onClick={() => setExplorationTab("outgoing")}
-              >
-                Outbound Dependencies ({outgoingDependencies.length})
-              </button>
-            </div>
-
-            <div className="tab-panel" role="tabpanel">
-              {explorationTab === "incoming" ? (
-                <RelationshipsTable
-                  title="Inbound Dependents"
-                  relationships={incomingDependencies}
-                  isIncoming={true}
-                  onSelectResource={(peer) => {
-                    const found = resources.find((r) => sameResourceIdentity(r, peer));
-                    handleSelectResource(
-                      found || {
-                        provider: peer.provider,
-                        resource_type: peer.resource_type,
-                        provider_id: peer.provider_id,
-                        first_observed_at: "",
-                        last_observed_at: "",
-                      }
-                    );
-                  }}
-                />
-              ) : (
-                <RelationshipsTable
-                  title="Outbound Dependencies"
-                  relationships={outgoingDependencies}
-                  isIncoming={false}
-                  onSelectResource={(peer) => {
-                    const found = resources.find((r) => sameResourceIdentity(r, peer));
-                    handleSelectResource(
-                      found || {
-                        provider: peer.provider,
-                        resource_type: peer.resource_type,
-                        provider_id: peer.provider_id,
-                        first_observed_at: "",
-                        last_observed_at: "",
-                      }
-                    );
-                  }}
-                />
-              )}
-            </div>
-          </div>
-        </div>
+        </section>
       )}
 
       {/* ── Results ── */}
@@ -1183,23 +893,21 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
           />
 
           {/* Dependency Graph */}
-          <DependencyGraph
-            target={selectedResource || answer.target}
-            answer={answer}
-            allRelationships={dependencies}
-            onSelectNode={(nodeId) => {
-              const found = resources.find((r) => sameResourceIdentity(r, nodeId));
-              handleSelectResource(
-                found || {
-                  provider: nodeId.provider,
-                  resource_type: nodeId.resource_type,
-                  provider_id: nodeId.provider_id,
-                  first_observed_at: "",
-                  last_observed_at: "",
-                }
-              );
-            }}
-          />
+          {answer.impacted_resources.length > 0 ? (
+            <DependencyGraph
+              target={answer.target}
+              answer={answer}
+              allRelationships={dependencies}
+            />
+          ) : (
+            <section className="investigate-graph-state" aria-label="Dependency graph">
+              <GitBranch size={20} aria-hidden="true" />
+              <div>
+                <h2>Dependency graph</h2>
+                <p>No impacted resources were found in the observed graph.</p>
+              </div>
+            </section>
+          )}
 
           {/* Tabbed Results */}
           <div className="results-tabs">
@@ -1226,23 +934,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
               id={`tabpanel-${activeTab}`}
               aria-labelledby={`tab-${activeTab}`}
             >
-              {activeTab === "impacted" && (
-                <ImpactedTable
-                  answer={answer}
-                  onSelectResource={(res) => {
-                    const found = resources.find((r) => sameResourceIdentity(r, res));
-                    handleSelectResource(
-                      found || {
-                        provider: res.provider,
-                        resource_type: res.resource_type,
-                        provider_id: res.provider_id,
-                        first_observed_at: "",
-                        last_observed_at: "",
-                      }
-                    );
-                  }}
-                />
-              )}
+              {activeTab === "impacted" && <ImpactedTable answer={answer} />}
               {activeTab === "paths" && <PathsTab answer={answer} />}
               {activeTab === "evidence" && <EvidenceTab answer={answer} />}
               {activeTab === "assumptions" && (
