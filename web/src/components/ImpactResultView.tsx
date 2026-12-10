@@ -6,7 +6,9 @@ import {
   ShieldAlert,
   Info,
 } from "lucide-react";
-import type { CompatibilityResult, ImpactAnswer } from "../types";
+import type { CompatibilityResult, ImpactAnswer, UpgradeRiskConfidence, UpgradeRiskDetails, UpgradeRiskSeverity } from "../types";
+import { parseProviderID } from "../utils/resource";
+import { getStatusStyle, type AuthoritativeStatus } from "../utils/status";
 
 function sourceLink(value: string | undefined): string | undefined {
   if (!value) return;
@@ -24,6 +26,86 @@ const effectLabels: Record<CompatibilityResult["findings"][number]["effect"], st
   UNSPECIFIED: "Unspecified effect",
 };
 
+const riskRatings: Record<UpgradeRiskSeverity | UpgradeRiskConfidence, [string, AuthoritativeStatus]> = {
+  LOW: ["Low", "HEALTHY"],
+  MEDIUM: ["Medium", "DEGRADED"],
+  HIGH: ["High", "FAILED"],
+  CRITICAL: ["Critical", "FAILED"],
+  VERIFIED: ["Verified", "HEALTHY"],
+  INFERRED: ["Inferred", "CHECKING"],
+  CONFLICTING: ["Conflicting", "DEGRADED"],
+  UNKNOWN: ["Unknown", "UNKNOWN"],
+  UNSPECIFIED: ["Unknown", "UNKNOWN"],
+};
+
+function RiskPill({ label, rating }: { label: string; rating: keyof typeof riskRatings }) {
+  const [value, status] = riskRatings[rating] ?? riskRatings.UNKNOWN;
+  const { color, background } = getStatusStyle(status);
+  return (
+    <span style={{ color, background, border: `1px solid ${color}`, borderRadius: 12, padding: "2px 8px", fontSize: 12 }}>
+      {label}: {value}
+    </span>
+  );
+}
+
+function UpgradeRisk({ risk }: { risk: UpgradeRiskDetails }) {
+  const { severity, confidence, affected_resource_paths: paths, dependency_completeness: completeness } = risk;
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <RiskPill label="Severity" rating={severity} />
+        <RiskPill label="Confidence" rating={confidence} />
+      </div>
+      <h4>Affected resources ({paths.length})</h4>
+      {paths.length > 0 ? (
+        <div className="path-list">
+          {paths.map((path, i) => (
+            <div key={i} className="path-row">
+              {path.resources.map((resource, j) => (
+                <React.Fragment key={j}>
+                  <span className={`path-node${j === 0 ? " target-node" : ""}`} title={resource.provider_id}>
+                    {parseProviderID(resource.provider_id).name}
+                  </span>
+                  {j < path.relationships.length && (
+                    <>
+                      <span style={{ color: "var(--text-dim)", fontSize: 10 }}>→</span>
+                      <span className="path-edge">{path.relationships[j].kind}</span>
+                      <span style={{ color: "var(--text-dim)", fontSize: 10 }}>→</span>
+                    </>
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p>No affected dependents were found in the observed graph.</p>
+      )}
+      {completeness && !completeness.is_complete && (
+        <div style={{
+          background: "rgba(245, 158, 11, 0.1)",
+          border: "1px solid var(--status-warn)",
+          color: "#fde68a",
+          padding: "10px 14px",
+          marginTop: 8,
+          fontSize: 12,
+          display: "flex",
+          gap: 10,
+          alignItems: "center",
+        }}>
+          <ShieldAlert size={16} style={{ flexShrink: 0 }} />
+          <div>
+            <strong>Dependency completeness: {completeness.status}</strong>
+            {completeness.reasons && completeness.reasons.length > 0 && (
+              <span style={{ marginLeft: 6 }}>({completeness.reasons.join(", ")})</span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function VersionCompatibility({
   compatibility,
 }: {
@@ -31,7 +113,7 @@ export function VersionCompatibility({
 }) {
   if (!compatibility) return null;
 
-  const { status, findings, reasons } = compatibility;
+  const { status, findings, reasons, upgrade_risk } = compatibility;
   let message = "Compatibility information is unavailable for this transition.";
   if (status === "NO_PACK_FOR_COMPONENT") {
     message = "No compatibility data for this component.";
@@ -44,6 +126,7 @@ export function VersionCompatibility({
   return (
     <section className="compatibility-result" aria-label="Version compatibility">
       <h3>Version compatibility</h3>
+      {upgrade_risk && <UpgradeRisk risk={upgrade_risk} />}
       {status === "FINDINGS_FOUND" && findings.length > 0 ? (
         <ul>
           {findings.map(({ component, effect, claim, source }) => {
