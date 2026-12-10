@@ -108,15 +108,19 @@ function UpgradeRisk({ risk }: { risk: UpgradeRiskDetails }) {
 
 export function VersionCompatibility({
   compatibility,
+  requestedComponent,
 }: {
   compatibility?: CompatibilityResult;
+  requestedComponent?: string;
 }) {
-  if (!compatibility) return null;
+  if (!compatibility && !requestedComponent) return null;
 
-  const { status, findings, reasons, upgrade_risk } = compatibility;
+  const { status, findings = [], reasons = [], upgrade_risk } = compatibility ?? {};
   let message = "Compatibility information is unavailable for this transition.";
-  if (status === "NO_PACK_FOR_COMPONENT") {
-    message = "No compatibility data for this component.";
+  if (!compatibility || status === "NO_PACK_FOR_COMPONENT") {
+    message = requestedComponent
+      ? `No compatibility data is available for ${requestedComponent}.`
+      : "No compatibility data for this component.";
   } else if (status === "NO_FINDINGS") {
     message = reasons.includes("UNKNOWN_VERSION")
       ? "Enter both versions to check compatibility."
@@ -143,7 +147,7 @@ export function VersionCompatibility({
       ) : (
         <p>{message}</p>
       )}
-      {compatibility.upgrade_risk_report && (
+      {compatibility?.upgrade_risk_report && (
         <details className="upgrade-risk-report">
           <summary>Upgrade risk report</summary>
           <pre>{compatibility.upgrade_risk_report}</pre>

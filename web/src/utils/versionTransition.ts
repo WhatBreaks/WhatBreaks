@@ -1,10 +1,10 @@
 import type { ResourceIdentity, VersionTransition } from "../types";
-import { parseProviderID, sameResourceIdentity } from "./resource";
+import { parseProviderID } from "./resource";
 
 export function validateVersionTransition(
   choice: string,
   resource: ResourceIdentity | undefined,
-  target: ResourceIdentity | null,
+  otherComponent: string,
   fromVersion: string,
   toVersion: string,
 ): { transition?: VersionTransition; error?: string } {
@@ -12,13 +12,17 @@ export function validateVersionTransition(
   const to_version = toVersion.trim();
 
   if (!choice && !from_version && !to_version) return {};
-  if (!choice) return { error: "Select a component from the resource graph." };
-  if (choice === "other") return { error: "Only components in the resource graph can be analyzed." };
+  if (!choice) return { error: "Select a component or choose Other to enter a name." };
 
-  const component = resource && parseProviderID(resource.provider_id).name;
-  if (!component) return { error: "Select a component from the current resource graph." };
-  if (!sameResourceIdentity(resource, target)) {
-    return { error: "Select the component as the target resource to analyze its upgrade." };
+  const component = choice === "other"
+    ? otherComponent.trim()
+    : resource && parseProviderID(resource.provider_id).name;
+  if (!component) {
+    return {
+      error: choice === "other"
+        ? "Enter a component name."
+        : "Select a component from the current resource graph.",
+    };
   }
   if (!from_version || !to_version) {
     return { error: "Enter both the current and target versions to analyze this upgrade." };

@@ -18,12 +18,21 @@ const breaking: CompatibilityFinding = {
   },
 };
 
-function renderCompatibility(compatibility?: CompatibilityResult) {
-  return renderToStaticMarkup(React.createElement(VersionCompatibility, { compatibility }));
+function renderCompatibility(compatibility?: CompatibilityResult, requestedComponent?: string) {
+  return renderToStaticMarkup(React.createElement(VersionCompatibility, { compatibility, requestedComponent }));
 }
 
 test("omits the compatibility section for a legacy answer", () => {
   assert.equal(renderCompatibility(), "");
+});
+
+test("explains missing compatibility data for a submitted component", () => {
+  assert.match(renderCompatibility(undefined, "custom-component"), /No compatibility data is available for custom-component/);
+  assert.match(renderCompatibility({
+    status: "NO_PACK_FOR_COMPONENT",
+    findings: [],
+    reasons: [],
+  }, "custom-component"), /No compatibility data is available for custom-component/);
 });
 
 test("shows effects, claim text and the evidence link", () => {

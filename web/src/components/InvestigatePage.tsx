@@ -390,7 +390,8 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
 
   // Analysis
   const [analyzing, setAnalyzing] = useState(false);
-  const [answer, setAnswer] = useState<ImpactAnswer | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<{ answer: ImpactAnswer; component?: string } | null>(null);
+  const answer = analysisResult?.answer ?? null;
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysisTime, setAnalysisTime] = useState<Date | null>(null);
 
@@ -415,7 +416,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     if (initialResource) {
       setSelectedResource(initialResource);
       setSearchText(initialResource.provider_id);
-      setAnswer(null);
+      setAnalysisResult(null);
       setAnalysisError(null);
     }
   }, [initialResource]);
@@ -463,7 +464,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
       // Invalidate stale selection from a different cluster
       setSelectedResource(null);
       setSearchText("");
-      setAnswer(null);
+      setAnalysisResult(null);
       setAnalysisError(null);
     }
   }, [clusterId, selectedResource]);
@@ -501,16 +502,18 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     resourceKey(resource) === componentChoice || matchesResource(resource, componentSearch),
   );
   const transitionValidation = validateVersionTransition(
-    componentChoice, componentResource, selectedResource, fromVersion, toVersion,
+    componentChoice, componentResource, otherComponent, fromVersion, toVersion,
   );
-  const transitionError = validateTransition || componentUnavailable || componentChoice === "other"
+  const transitionError = validateTransition || componentUnavailable
     ? transitionValidation.error
     : undefined;
+
+  const otherComponentInvalid = componentChoice === "other" && validateTransition && !otherComponent.trim();
 
   const handleSelectChangeType = (ct: ChangeType) => {
     setChangeType(ct);
     if (answer && answer.change_assessment?.change_type && answer.change_assessment.change_type !== ct) {
-      setAnswer(null); // Invalidate results if user switches to a different proposed change type
+      setAnalysisResult(null); // Invalidate results if user switches to a different proposed change type
     }
   };
 
@@ -518,7 +521,7 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     setSelectedResource(res);
     setSearchText(res.provider_id);
     setDropdownOpen(false);
-    setAnswer(null);
+    setAnalysisResult(null);
     setAnalysisError(null);
   }, []);
 
@@ -529,15 +532,13 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
     setFromVersion("");
     setToVersion("");
     setValidateTransition(false);
-    const resource = scopedResources.find((item) => resourceKey(item) === choice);
-    if (resource) handleSelectResource(resource);
   };
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
     setValidateTransition(true);
     if (transitionValidation.error) {
-      setAnswer(null);
+      setAnalysisResult(null);
       setAnalysisError(null);
       return;
     }
@@ -562,12 +563,12 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
         version_transition: transitionValidation.transition,
       };
       const res = await analyzeImpact(req);
-      setAnswer(res);
+      setAnalysisResult({ answer: res, component: req.version_transition?.component });
       setAnalysisTime(new Date());
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Analysis failed";
       setAnalysisError(msg);
-      setAnswer(null);
+      setAnalysisResult(null);
     } finally {
       setAnalyzing(false);
     }
@@ -783,8 +784,8 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
                   className="details-input"
                   type="text"
                   value={otherComponent}
-                  aria-invalid="true"
-                  aria-describedby="version-transition-error"
+                  aria-invalid={otherComponentInvalid || undefined}
+                  aria-describedby={otherComponentInvalid ? "version-transition-error" : undefined}
                   onChange={(e) => setOtherComponent(e.target.value)}
                 />
               </label>
@@ -1176,7 +1177,10 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
             </div>
           </div>
 
-          <VersionCompatibility compatibility={answer.compatibility} />
+          <VersionCompatibility
+            compatibility={answer.compatibility}
+            requestedComponent={analysisResult?.component}
+          />
 
           {/* Dependency Graph */}
           <DependencyGraph
