@@ -10,8 +10,8 @@ const resource = {
 };
 const choice = resourceKey(resource);
 
-test("allows resource-only analysis when the optional transition is blank", () => {
-  assert.deepEqual(validateVersionTransition("", undefined, "", " ", ""), {});
+test("requires a component when version transition mode is blank", () => {
+  assert.equal(validateVersionTransition("", undefined, "", " ", "").error, "Select a component or choose Other to enter a name.");
 });
 
 test("requires a live graph selection for a discovered component", () => {

@@ -75,12 +75,12 @@ export default function App() {
   );
 
   return (
-    <div className="shell">
+    <div className={activePage === "investigate" ? "shell shell-investigate" : "shell"}>
       {/* ── Left sidebar ── */}
       <Sidebar
         activePage={activePage}
         onNavigate={setActivePage}
-        scopeControls={activePage === "investigate" ? undefined : scopeControls}
+        scopeControls={scopeControls}
         userName="aaradhy"
       />
 
@@ -93,7 +93,6 @@ export default function App() {
             {activePage === "investigate" && (
               <InvestigatePage
                 key={JSON.stringify([workspaceId, clusterId])}
-                scopeControls={scopeControls}
                 workspaceId={workspaceId}
                 clusterId={clusterId}
                 initialResource={investigateTarget}

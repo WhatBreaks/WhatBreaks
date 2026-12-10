@@ -7,11 +7,10 @@ export function validateVersionTransition(
   otherComponent: string,
   fromVersion: string,
   toVersion: string,
-): { transition?: VersionTransition; error?: string } {
+): { transition: VersionTransition; error?: never } | { error: string; transition?: never } {
   const from_version = fromVersion.trim();
   const to_version = toVersion.trim();
 
-  if (!choice && !from_version && !to_version) return {};
   if (!choice) return { error: "Select a component or choose Other to enter a name." };
 
   const component = choice === "other"
