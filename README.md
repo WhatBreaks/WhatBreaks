@@ -7,9 +7,7 @@
 
 <p align="center"><strong>WhatBreaks</strong></p>
 
-<p align="center">
-  <img src="docs/images/banner.png" alt="WhatBreaks - See the impact before it happens" width="100%">
-</p>
+
 
 # WhatBreaks (WB)
 [![Status](https://img.shields.io/badge/status-Kubernetes%20V1%20Available%20Now-10b981.svg?style=flat-square)](https://whatbreaks.dev)
