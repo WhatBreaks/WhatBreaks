@@ -4,7 +4,10 @@ import { getSystemHealth, checkHealth } from "../api/client";
 interface TopBarProps {
   breadcrumb: string[];
   quietStatus?: boolean;
+  onHelpClick?: () => void;
 }
+
+export const HELP_DOCS_URL = "https://github.com/WhatBreaks/WhatBreaks#readme";
 
 interface StatusState {
   api: "ok" | "err" | "loading";
@@ -20,9 +23,15 @@ function useNow() {
   return now;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ breadcrumb, quietStatus }) => {
+export const TopBar: React.FC<TopBarProps> = ({ breadcrumb, quietStatus, onHelpClick }) => {
   const [status, setStatus] = useState<StatusState>({ api: "loading", core: "loading" });
   const now = useNow();
+
+  const handleHelpClick =
+    onHelpClick ??
+    (() => {
+      window.open(HELP_DOCS_URL, "_blank", "noopener,noreferrer");
+    });
 
   useEffect(() => {
     let mounted = true;
@@ -102,8 +111,10 @@ export const TopBar: React.FC<TopBarProps> = ({ breadcrumb, quietStatus }) => {
         {/* Help */}
         <button
           className="topbar-help"
-          aria-label="Help"
-          title="Documentation and help"
+          type="button"
+          onClick={handleHelpClick}
+          aria-label="Open WhatBreaks documentation in a new tab"
+          title="Open WhatBreaks documentation"
         >
           ?
         </button>
