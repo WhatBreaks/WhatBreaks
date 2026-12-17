@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	neturl "net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -110,6 +112,48 @@ func TestResourceVersionsScopeAndHistory(t *testing.T) {
 		t.Fatalf("unexpected version history: %+v", result)
 	}
 
+	if cfg.TagSource != nil || result.Catalog.Status != tagCatalogNotConfigured ||
+		result.Catalog.Tags == nil || len(result.Catalog.Tags) != 0 {
+		t.Fatalf("default server should have no source and report an unconfigured catalog: %+v", result.Catalog)
+	}
+
+	wantQuery := TagQuery{
+		WorkspaceID: workspace, Deployment: subject, Repository: "registry:5000/app", Limit: tagSourceLimit,
+	}
+	fixture := &tagSourceFixture{tags: map[TagQuery][]string{wantQuery: {"2.1", "latest"}}}
+	cfg.TagSource = fixture
+	handler = NewServer(cfg).Handler()
+	get(url, otherWorkspace, http.StatusForbidden)
+	get(strings.Replace(url, "cluster/default/app", absent.ProviderID, 1), workspace, http.StatusNotFound)
+	get(strings.Replace(url, "cluster/default/app", otherNamespace.ProviderID, 1), workspace, http.StatusNotFound)
+	get(strings.Replace(url, "resource_type=deployment", "resource_type=pod", 1), workspace, http.StatusBadRequest)
+	emptyResult := get(strings.Replace(url, "cluster/default/app", empty.ProviderID, 1), workspace, http.StatusOK)
+	if emptyResult.Catalog.Status != tagCatalogUnavailable || len(fixture.queries) != 0 {
+		t.Fatalf("invalid scope or missing declaration reached the source: %+v, queries: %+v", emptyResult, fixture.queries)
+	}
+	withTags := get(url+"&repository="+neturl.QueryEscape("https://outside.example/app"), workspace, http.StatusOK)
+	if !reflect.DeepEqual(fixture.queries, []TagQuery{wantQuery}) {
+		t.Fatalf("unexpected metadata query: %+v", fixture.queries)
+	}
+	if withTags.Catalog.Status != tagCatalogAvailable || !reflect.DeepEqual(withTags.Catalog.Tags, []string{"2.1", "latest"}) ||
+		withTags.Current != result.Current || !reflect.DeepEqual(withTags.Observed, result.Observed) {
+		t.Fatalf("catalog metadata must be separate from declaration history: %+v", withTags)
+	}
+
+	fixture.tags = nil
+	withEmptyCatalog := get(url, workspace, http.StatusOK)
+	if withEmptyCatalog.Catalog.Status != tagCatalogAvailable || withEmptyCatalog.Catalog.Tags == nil || len(withEmptyCatalog.Catalog.Tags) != 0 {
+		t.Fatalf("empty successful lookup must return available with an empty array: %+v", withEmptyCatalog)
+	}
+
+	fixture.err = errors.New("fixture unavailable")
+	withUnavailableCatalog := get(url, workspace, http.StatusOK)
+	if withUnavailableCatalog.Catalog.Status != tagCatalogUnavailable || len(withUnavailableCatalog.Catalog.Tags) != 0 ||
+		withUnavailableCatalog.Current != result.Current || !reflect.DeepEqual(withUnavailableCatalog.Observed, result.Observed) {
+		t.Fatalf("source failure must preserve history: %+v", withUnavailableCatalog)
+	}
+	queryCount := len(fixture.queries)
+
 	// An authoritative run can omit a Deployment that remains in the inventory.
 	if _, err := store.ReconcileAuthoritativeBatch(ctx, state.AuthoritativeBatchParams{
 		WorkspaceID: workspace, ClusterID: "cluster", RunID: "later-sample",
@@ -132,5 +176,8 @@ func TestResourceVersionsScopeAndHistory(t *testing.T) {
 	result = get(url, workspace, http.StatusOK)
 	if result.Current != "" || len(result.Observed) != 0 || result.Reason == "" {
 		t.Fatalf("conflicting latest observations must be unknown: %+v", result)
+	}
+	if len(fixture.queries) != queryCount {
+		t.Fatalf("stale, digest-only, or conflicting declarations reached the source: %+v", fixture.queries)
 	}
 }

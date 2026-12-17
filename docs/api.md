@@ -197,10 +197,18 @@ authoritative cluster sampling stays in history. A legacy whole-second observati
 contains a fractional sampling start also stays in history because its timestamp cannot establish
 freshness. These tags describe image references declared in discovery evidence.
 
+The separate `catalog` object describes optional tag metadata for the exact repository in the
+current declaration. The repository comes from discovery. The endpoint has no repository URL
+parameter. The default is `not_configured` with an empty `tags` array. An injected source reports
+`available` even when it returns zero tags. A missing current declaration, source failure, or
+timeout yields `unavailable` for an injected source. The metadata lookup has a one-second deadline
+and reads at most 100 tags. Declared history is returned independently.
+
 ```json
 {
   "current": "16.4",
-  "observed": ["16.2", "15.9"]
+  "observed": ["16.2", "15.9"],
+  "catalog": { "status": "not_configured", "tags": [] }
 }
 ```
 
