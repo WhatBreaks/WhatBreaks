@@ -49,6 +49,10 @@ func EnsureSchema(ctx context.Context, db database.DB) error {
 		PRIMARY KEY (workspace_id, id)
 	);
 
+	CREATE INDEX IF NOT EXISTS idx_state_evidence_recent_configuration
+		ON state_evidence (workspace_id, subject_provider, subject_resource_type, subject_provider_id, observed_at DESC, id DESC)
+		WHERE observation_type = 'CONFIGURATION' AND source_provider = subject_provider;
+
 	CREATE TABLE IF NOT EXISTS state_relationships (
 		workspace_id TEXT NOT NULL,
 		source_provider TEXT NOT NULL,
@@ -1197,6 +1201,62 @@ func (s *PostgresStore) ListEvidence(ctx context.Context, workspaceID string) ([
 		out = append(out, ev)
 	}
 	return out, rows.Err()
+}
+
+func (s *PostgresStore) RecentConfigurations(ctx context.Context, workspaceID string, subject ResourceIdentity) ([]Evidence, error) {
+	ws := strings.TrimSpace(workspaceID)
+	if ws == "" {
+		return nil, ErrInvalidWorkspace
+	}
+
+	// Read the inventory membership and its history in the same database snapshot.
+	rows, err := s.db.Query(ctx, `
+		SELECT evidence.id, evidence.observed_at, evidence.data
+		FROM state_resources AS resource
+		LEFT JOIN LATERAL (
+			SELECT id, observed_at, data
+			FROM state_evidence
+			WHERE workspace_id = resource.workspace_id
+			  AND subject_provider = resource.provider
+			  AND subject_resource_type = resource.resource_type
+			  AND subject_provider_id = resource.provider_id
+			  AND observation_type = 'CONFIGURATION' AND source_provider = subject_provider
+			  AND observed_at >= resource.first_observed_at
+			ORDER BY observed_at DESC, id DESC
+			LIMIT $5
+		) AS evidence ON true
+		WHERE resource.workspace_id = $1 AND resource.provider = $2
+		  AND resource.resource_type = $3 AND resource.provider_id = $4
+		ORDER BY evidence.observed_at DESC, evidence.id DESC
+	`, ws, subject.Provider, subject.ResourceType, subject.ProviderID, ConfigurationHistoryLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var evidence []Evidence
+	found := false
+	for rows.Next() {
+		found = true
+		var id *string
+		var observedAt *time.Time
+		var data []byte
+		if err := rows.Scan(&id, &observedAt, &data); err != nil {
+			return nil, err
+		}
+		if id != nil {
+			evidence = append(evidence, Evidence{
+				WorkspaceID: ws, Subject: subject, ID: *id, ObservedAt: *observedAt, Data: data,
+			})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, ErrResourceNotFound
+	}
+	return evidence, nil
 }
 
 func (s *PostgresStore) GetProvenanceForRelationship(ctx context.Context, workspaceID string, rel RelationshipKey) ([]string, error) {

@@ -181,6 +181,29 @@ All error responses adhere to the standard JSON structure:
 
 ---
 
+### `GET /api/v1/resources/versions`
+
+Looks up declared version evidence for a Kubernetes Deployment in the authorized workspace. Supply
+`provider=kubernetes`, `resource_type=deployment`, and `provider_id=<cluster>/<namespace>/<name>`.
+Workspace selection follows the resource detail endpoint. A Deployment missing from the workspace
+inventory returns `404`, including when historical evidence still exists for that identity.
+
+The response includes `current` when the latest discovery configuration establishes an unambiguous
+explicit dotted-numeric image tag, and `reason` when discovery cannot establish one. The `observed`
+array contains distinct other supported tags for the exact same recorded image repository, newest
+observation first. The lookup reads at most 20 configuration observations dating from the current
+inventory entry. If the latest evidence predates authoritative cluster sampling, its tag is
+available only as history. These tags describe image references declared in discovery evidence.
+
+```json
+{
+  "current": "16.4",
+  "observed": ["16.2", "15.9"]
+}
+```
+
+---
+
 ### `GET /api/v1/dependencies`
 - **Port**: `8080`
 - **Purpose**: Lists all active directed semantic relationships in the workspace graph.

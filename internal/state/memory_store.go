@@ -330,6 +330,41 @@ func (s *MemoryStore) ListEvidence(ctx context.Context, workspaceID string) ([]E
 	return out, nil
 }
 
+func (s *MemoryStore) RecentConfigurations(ctx context.Context, workspaceID string, subject ResourceIdentity) ([]Evidence, error) {
+	ws := strings.TrimSpace(workspaceID)
+	if ws == "" {
+		return nil, ErrInvalidWorkspace
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	resource, found := s.resources[ws][subject.String()]
+	if !found || resource.Identity != subject {
+		return nil, ErrResourceNotFound
+	}
+
+	recent := make([]Evidence, 0, ConfigurationHistoryLimit)
+	for _, ev := range s.evidence[ws] {
+		if ev.Subject != subject || ev.ObservationType != "CONFIGURATION" || ev.Source.Provider != subject.Provider ||
+			ev.ObservedAt.Before(resource.FirstObservedAt) {
+			continue
+		}
+		index := sort.Search(len(recent), func(i int) bool {
+			return recent[i].ObservedAt.Before(ev.ObservedAt) ||
+				(recent[i].ObservedAt.Equal(ev.ObservedAt) && recent[i].ID < ev.ID)
+		})
+		if index == ConfigurationHistoryLimit {
+			continue
+		}
+		if len(recent) < ConfigurationHistoryLimit {
+			recent = append(recent, Evidence{})
+		}
+		copy(recent[index+1:], recent[index:])
+		recent[index] = ev
+	}
+	return recent, nil
+}
+
 func (s *MemoryStore) GetProvenanceForRelationship(ctx context.Context, workspaceID string, rel RelationshipKey) ([]string, error) {
 	ws := strings.TrimSpace(workspaceID)
 	if ws == "" {
