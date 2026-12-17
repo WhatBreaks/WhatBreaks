@@ -27,7 +27,8 @@ import type {
   ResourceItem,
   DependencyRelationship,
 } from "../types";
-import { analyzeImpact, listResources, listDependencies } from "../api/client";
+import { analyzeImpact, listResources, listDependencies, getDeclaredVersions } from "../api/client";
+import { VersionFields, type DeclaredVersionLookup } from "./VersionFields";
 import { ComponentPicker } from "./ComponentPicker";
 import { DependencyGraph } from "./DependencyGraph";
 import { VersionCompatibility } from "./ImpactResultView";
@@ -288,8 +289,13 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   const [componentSelection, setComponentSelection] = useState({ choice: "", scope: "" });
   const componentChoice = componentSelection.choice;
   const [otherComponent, setOtherComponent] = useState("");
-  const [fromVersion, setFromVersion] = useState("");
+  const [fromOverride, setFromOverride] = useState<string | null>(null);
   const [toVersion, setToVersion] = useState("");
+  const [customTarget, setCustomTarget] = useState(false);
+  const [versionLookup, setVersionLookup] = useState<{
+    key: string;
+    result: DeclaredVersionLookup;
+  } | null>(null);
   const [validateTransition, setValidateTransition] = useState(false);
 
   // Analysis
@@ -392,6 +398,29 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   const componentResource = componentSelection.scope === resourceScope
     ? scopedResources.find((resource) => resourceKey(resource) === componentChoice)
     : undefined;
+  const deployment = changeMode === "version" && componentResource?.provider === "kubernetes" &&
+    componentResource.resource_type === "deployment" ? componentResource : undefined;
+  const lookupKey = deployment ? JSON.stringify([resourceScope, resourceKey(deployment)]) : "";
+  const lookup: DeclaredVersionLookup = deployment
+    ? versionLookup?.key === lookupKey ? versionLookup.result : { status: "loading" }
+    : { status: "manual" };
+  const fromVersion = fromOverride ?? (lookup.status === "ready" ? lookup.versions.current ?? "" : "");
+
+  useEffect(() => {
+    if (!deployment) return;
+    const controller = new AbortController();
+    const loadVersions = async () => {
+      try {
+        const versions = await getDeclaredVersions(workspaceId, deployment, controller.signal);
+        if (!controller.signal.aborted) setVersionLookup({ key: lookupKey, result: { status: "ready", versions } });
+      } catch {
+        if (!controller.signal.aborted) setVersionLookup({ key: lookupKey, result: { status: "error" } });
+      }
+    };
+    void loadVersions();
+    return () => controller.abort();
+  }, [deployment, lookupKey, workspaceId]);
+
   const componentUnavailable = Boolean(componentChoice && componentChoice !== "other" && !componentResource);
   const transitionValidation = changeMode === "version"
     ? validateVersionTransition(componentChoice, componentResource, otherComponent, fromVersion, toVersion)
@@ -420,9 +449,16 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
   }, []);
 
   const handleSelectComponent = (choice: string) => {
+    if (choice === componentChoice && componentSelection.scope === resourceScope) return;
+    analysisRun.current += 1;
+    setAnalyzing(false);
+    setAnalysisResult(null);
+    setAnalysisError(null);
     setComponentSelection({ choice, scope: resourceScope });
     setOtherComponent("");
-    setFromVersion("");
+    setFromOverride(null);
+    setVersionLookup(null);
+    setCustomTarget(false);
     setToVersion("");
     setValidateTransition(false);
   };
@@ -693,30 +729,17 @@ export const InvestigatePage: React.FC<InvestigatePageProps> = ({
                 </div>
               )}
             </div>
-            <div className="form-field">
-              <label htmlFor="investigate-from-version">From version</label>
-              <input
-                id="investigate-from-version"
-                className="details-input"
-                type="text"
-                value={fromVersion}
-                placeholder="Enter the deployed version"
-                aria-describedby="current-version-hint"
-                onChange={(event) => setFromVersion(event.target.value)}
-              />
-              <p id="current-version-hint">Version unavailable from discovery. Enter the deployed version if you know it.</p>
-            </div>
-            <div className="form-field">
-              <label htmlFor="investigate-to-version">To version</label>
-              <input
-                id="investigate-to-version"
-                className="details-input"
-                type="text"
-                value={toVersion}
-                placeholder="Enter the target version"
-                onChange={(event) => setToVersion(event.target.value)}
-              />
-            </div>
+            <VersionFields
+              lookup={lookup}
+              from={fromVersion}
+              to={toVersion}
+              customTarget={customTarget}
+              onFromChange={setFromOverride}
+              onToChange={(value, custom) => {
+                setToVersion(value);
+                setCustomTarget(custom);
+              }}
+            />
             {transitionError && (
               <p id="version-transition-error" className="version-transition-error" role="alert">
                 {transitionError}

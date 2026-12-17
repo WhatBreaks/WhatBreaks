@@ -3,6 +3,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ComponentPicker } from "./ComponentPicker.tsx";
+import { VersionFields, type DeclaredVersionLookup } from "./VersionFields.tsx";
 import { ScopeSelectors, Sidebar } from "./Sidebar.tsx";
 import { impactChangePayload } from "../utils/investigateChange.ts";
 import { resourceKey } from "../utils/resource.ts";
@@ -52,4 +53,46 @@ test("serializes only the active change mode", () => {
   assert.deepEqual(impactChangePayload({ mode: "resource", changeType: "SCALE", details: " replicas: 0 " }), {
     proposed_change: { change_type: "SCALE", details: "replicas: 0" },
   });
+});
+
+function renderVersionFields(lookup: DeclaredVersionLookup, from = "", to = "", customTarget = false) {
+  return renderToStaticMarkup(React.createElement(VersionFields, {
+    lookup, from, to, customTarget, onFromChange: () => {}, onToChange: () => {},
+  }));
+}
+
+test("renders the declared current value and groups selectable prior tags", () => {
+  const html = renderVersionFields({ status: "ready", versions: { current: "16.4", observed: ["16.2", "15.9"] } }, "16.4", "15.9");
+  assert.match(html, /id="investigate-from-version"[^>]*value="16.4"/);
+  assert.match(html, /Latest declared image tag: 16.4/);
+  assert.match(html, /<optgroup label="Previously declared">/);
+  assert.match(html, /<option value="15.9" selected="">15.9<\/option>/);
+  assert.doesNotMatch(html, /<option value="16.4"/);
+});
+
+test("keeps intentionally edited versions when history is present", () => {
+  const html = renderVersionFields({ status: "ready", versions: { current: "16.4", observed: ["16.2"] } }, "17.0", "18.0", true);
+  assert.match(html, /id="investigate-from-version"[^>]*value="17.0"/);
+  assert.match(html, /id="investigate-custom-target-version"[^>]*value="18.0"/);
+  assert.match(html, /<option value="custom" selected=""/);
+});
+
+test("renders immediate target entry during loading, on failure, and with empty history", () => {
+  for (const lookup of [
+    { status: "loading" },
+    { status: "error" },
+    { status: "ready", versions: { current: "16.4", observed: [] } },
+  ] satisfies DeclaredVersionLookup[]) {
+    const html = renderVersionFields(lookup);
+    assert.match(html, /<input id="investigate-to-version"/);
+    assert.doesNotMatch(html, /<select/);
+    assert.match(html, /enter a target version/i);
+  }
+});
+
+test("offers historical tags alongside immediate manual entry when current is unknown", () => {
+  const html = renderVersionFields({ status: "ready", versions: { observed: ["16.2"], reason: "The latest image includes a digest." } });
+  assert.match(html, /The latest image includes a digest/);
+  assert.match(html, /<optgroup label="Previously declared">/);
+  assert.match(html, /<input id="investigate-custom-target-version"/);
 });
