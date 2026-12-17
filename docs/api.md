@@ -192,8 +192,10 @@ The response includes `current` when the latest discovery configuration establis
 explicit dotted-numeric image tag, and `reason` when discovery cannot establish one. The `observed`
 array contains distinct other supported tags for the exact same recorded image repository, newest
 observation first. The lookup reads at most 20 configuration observations dating from the current
-inventory entry. If the latest evidence predates authoritative cluster sampling, its tag is
-available only as history. These tags describe image references declared in discovery evidence.
+inventory entry. New collector observations retain fractional seconds. Evidence that predates
+authoritative cluster sampling stays in history. A legacy whole-second observation whose second
+contains a fractional sampling start also stays in history because its timestamp cannot establish
+freshness. These tags describe image references declared in discovery evidence.
 
 ```json
 {

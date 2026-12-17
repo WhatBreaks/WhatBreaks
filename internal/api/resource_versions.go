@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aaradhychinche-alt/WhatBreaks/internal/state"
 )
@@ -64,6 +65,11 @@ func (s *Server) handleResourceVersions() http.HandlerFunc {
 				versions.Observed = append([]string{versions.Current}, versions.Observed...)
 				versions.Current = ""
 				versions.Reason = "The latest declared tag predates the most recent cluster sampling."
+				// A whole-second timestamp can represent any instant within that second.
+				// If sampling started within the same second, the record cannot establish freshness.
+				if evidence[0].ObservedAt.Equal(authority.AuthoritativeSamplingStartedAt.Truncate(time.Second)) {
+					versions.Reason = "A whole-second observation overlaps the latest cluster sampling start."
+				}
 			}
 		}
 
