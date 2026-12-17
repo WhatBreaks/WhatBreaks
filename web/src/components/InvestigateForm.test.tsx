@@ -96,3 +96,62 @@ test("offers historical tags alongside immediate manual entry when current is un
   assert.match(html, /<optgroup label="Previously declared">/);
   assert.match(html, /<input id="investigate-custom-target-version"/);
 });
+
+test("groups previously declared and strictly newer registry tags while preserving original values", () => {
+  const html = renderVersionFields({
+    status: "ready",
+    versions: {
+      current: "v16.4",
+      observed: ["15.9", "v17.02", "16.04.0"],
+      catalog: { status: "available", tags: ["17.2.0", "16.4", "v16.3", "v18.2", "18.10", "18.02", "latest", "19-rc1"] },
+    },
+  }, "v16.4", "v18.2");
+  assert.match(html, /<optgroup label="Previously declared"><option value="v17.02">v17.02<\/option><option value="15.9">15.9<\/option><\/optgroup>/);
+  assert.match(html, /<optgroup label="Newer registry tags"><option value="18.10">18.10<\/option><option value="v18.2" selected="">v18.2<\/option><\/optgroup>/);
+  assert.match(html, /Latest declared image tag: v16.4/);
+});
+
+test("compares and deduplicates dotted numeric tags exactly at the unsigned 64-bit boundary", () => {
+  const html = renderVersionFields({
+    status: "ready",
+    versions: {
+      current: "18446744073709551612",
+      observed: [],
+      catalog: {
+        status: "available",
+        tags: ["18446744073709551613", "18446744073709551615", "v18446744073709551615.0", "18446744073709551616",
+          "18446744073709551612.0", "18446744073709551611", "18446744073709551614\n"],
+      },
+    },
+  }, "18446744073709551612");
+  assert.match(html, /<optgroup label="Newer registry tags"><option value="18446744073709551615">18446744073709551615<\/option><option value="18446744073709551613">18446744073709551613<\/option><\/optgroup>/);
+});
+
+test("keeps manual input for each catalog state without usable options", () => {
+  for (const [status, hint] of [
+    ["not_configured", "Registry tag catalog is not configured"],
+    ["unavailable", "Registry tag metadata is unavailable"],
+    ["available", "No new, comparable registry tags were found"],
+  ] as const) {
+    const html = renderVersionFields({
+      status: "ready",
+      versions: { current: "16.4", observed: ["v16.04"], catalog: { status, tags: [] } },
+    }, "16.4");
+    assert.doesNotMatch(html, /<select/);
+    assert.match(html, /<input id="investigate-to-version"/);
+    assert.ok(html.includes(hint));
+  }
+});
+
+test("a missing or unsupported current tag cannot produce a newer registry choice", () => {
+  for (const current of [undefined, "16.4-rc1", "sha256:abcd"]) {
+    const html = renderVersionFields({
+      status: "ready",
+      versions: { current, observed: ["15.9", "latest", "15..10"], catalog: { status: "available", tags: ["18.2"] } },
+    });
+    assert.match(html, /<optgroup label="Previously declared"><option value="15.9">15.9<\/option><\/optgroup>/);
+    assert.match(html, /<input id="investigate-custom-target-version"/);
+    assert.doesNotMatch(html, /<optgroup label="Newer registry tags"|value="18.2"/);
+    assert.match(html, /A comparable current declaration is needed/);
+  }
+});
