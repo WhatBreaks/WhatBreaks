@@ -583,6 +583,24 @@ body {
   color: var(--text-secondary);
 }
 
+@supports (appearance: base-select) {
+  .observed-version-select,
+  .observed-version-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .observed-version-select::picker(select) {
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+  }
+
+  .observed-version-select option:focus,
+  .observed-version-select option:hover {
+    background: var(--bg-hover);
+  }
+}
+
 .version-transition-error {
   grid-column: 1 / -1;
   margin: 0;
