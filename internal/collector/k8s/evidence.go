@@ -66,7 +66,7 @@ func NewNormalizer(clusterID, workspaceID, collectorID string) *Normalizer {
 }
 
 func (n *Normalizer) observedAt() string {
-	return n.now().UTC().Format(time.RFC3339)
+	return n.now().UTC().Format(time.RFC3339Nano)
 }
 
 func (n *Normalizer) source() *corev1.EvidenceSource {
