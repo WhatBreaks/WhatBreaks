@@ -247,6 +247,10 @@ export interface DeclaredVersions {
   current?: string;
   observed: string[];
   reason?: string;
+  catalog?: {
+    status: "not_configured" | "available" | "unavailable";
+    tags: string[];
+  };
 }
 
 export async function getDeclaredVersions(
