@@ -13,9 +13,11 @@ import (
 )
 
 type resourceVersions struct {
-	Current  string   `json:"current,omitempty"`
-	Observed []string `json:"observed"`
-	Reason   string   `json:"reason,omitempty"`
+	Current    string     `json:"current,omitempty"`
+	Observed   []string   `json:"observed"`
+	Reason     string     `json:"reason,omitempty"`
+	Catalog    tagCatalog `json:"catalog"`
+	repository string
 }
 
 func (s *Server) handleResourceVersions() http.HandlerFunc {
@@ -73,6 +75,7 @@ func (s *Server) handleResourceVersions() http.HandlerFunc {
 			}
 		}
 
+		versions.Catalog = s.loadTagCatalog(r.Context(), wsID, subject, versions)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(versions)
 	}
@@ -142,7 +145,7 @@ func observedResourceVersions(evidence []state.Evidence) resourceVersions {
 		result.Reason = "Too many configurations share the latest observation time."
 		return result
 	}
-	result.Current, result.Reason = current, reason
+	result.Current, result.Reason, result.repository = current, reason, repository
 	if repository == "" {
 		return result
 	}

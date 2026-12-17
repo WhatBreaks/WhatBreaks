@@ -67,6 +67,7 @@ type Config struct {
 	ConfiguredWorkspaceID string
 	WorkspaceAuthorizer   *auth.WorkspaceAuthorizer
 	CoreChecker           func(ctx context.Context) error
+	TagSource             TagSource
 }
 
 // DefaultConfig returns an API Config populated with default settings.
