@@ -645,6 +645,10 @@ func (n *Normalizer) NormalizeConfigMap(cm *ConfigMap) []*corev1.Evidence {
 		"cluster_id": n.clusterID,
 	}
 
+	if fingerprints := ParseValueFingerprints(cm.ObjectMeta.Annotations, keys); len(fingerprints) > 0 {
+		data["fingerprints"] = fingerprints
+	}
+
 	return []*corev1.Evidence{
 		n.buildEvidence(ObservationConfiguration, subject, data),
 	}
@@ -661,6 +665,10 @@ func (n *Normalizer) NormalizeSecret(sec *SecretMetadata) []*corev1.Evidence {
 		"type":       sec.Type,
 		"key_names":  sec.KeyNames,
 		"cluster_id": n.clusterID,
+	}
+
+	if fingerprints := ParseValueFingerprints(sec.ObjectMeta.Annotations, sec.KeyNames); len(fingerprints) > 0 {
+		data["fingerprints"] = fingerprints
 	}
 
 	return []*corev1.Evidence{

@@ -31,6 +31,7 @@ mod compat_impact;
 pub mod diagnostic;
 pub mod discovery;
 pub mod evidence;
+pub mod fingerprint;
 pub mod graph;
 pub mod history;
 pub mod impact;
@@ -63,6 +64,11 @@ pub use discovery::{
     ResourceReferenceRule, RuntimeConnectionRule,
 };
 pub use evidence::{CollectorId, Evidence, EvidenceId, EvidenceSource, ObservationType};
+pub use fingerprint::{
+    compare_fingerprints, fingerprints_from_evidence, ComparisonOutcome, NotComparableReason,
+    ValueFingerprint, FINGERPRINTS_EVIDENCE_FIELD, FINGERPRINT_ALGORITHM_HMAC_SHA256,
+    FINGERPRINT_INVALID_MALFORMED,
+};
 pub use graph::Graph;
 pub use history::{
     RelationshipHistory, RelationshipObservation, RelationshipState, RelationshipStateDerivation,

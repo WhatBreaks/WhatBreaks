@@ -67,6 +67,19 @@ This invariant is enforced by automated security tests in [`internal/collector/k
   }
   ```
 
+### D. Externally computed value fingerprints (optional)
+
+The customer computes the token and supplies it as an annotation. The collector only carries it.
+`hmac-sha256` is the only accepted algorithm. Unkeyed hashes are rejected because they can expose
+weak values to offline guessing.
+
+The key belongs to the customer. WhatBreaks never generates, stores, or rotates it. WhatBreaks
+records only the generation label as key metadata.
+
+A comparison is meaningful within one scope and one key generation. Other combinations read as
+`not comparable`. A comparable result reports `same value observed` or `value changed`. These
+outcomes describe observations and never imply that a workload will break.
+
 ---
 
 ## 3. Strictly Read-Only Kubernetes Interface
