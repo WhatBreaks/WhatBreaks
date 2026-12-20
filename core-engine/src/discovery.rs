@@ -616,6 +616,37 @@ impl DiscoveryRule for OwnershipRule {
 // ResourceReferenceRule
 // ---------------------------------------------------------------------------
 
+enum DecodedResourceReference {
+    Excluded,
+    MissingTarget,
+    MalformedTarget(String),
+    Target(ResourceIdentity),
+}
+
+fn decode_resource_reference(data: &serde_json::Value) -> DecodedResourceReference {
+    let target = data.get("target");
+    match data.get("reference_type").and_then(|value| value.as_str()) {
+        // These observations belong to RuntimeConnectionRule or EndpointSliceRule.
+        Some("service_endpoint" | "node_address" | "endpoint_slice_member") => {
+            return DecodedResourceReference::Excluded;
+        }
+        // An address alone is a runtime mapping only without a string reference type
+        // and without a target field. An explicit null target still counts as present.
+        None if data.get("address").is_some() && target.is_none() => {
+            return DecodedResourceReference::Excluded;
+        }
+        _ => {}
+    }
+
+    match target {
+        None | Some(serde_json::Value::Null) => DecodedResourceReference::MissingTarget,
+        Some(value) => match parse_resource_identity(value) {
+            Ok(identity) => DecodedResourceReference::Target(identity),
+            Err(error) => DecodedResourceReference::MalformedTarget(error),
+        },
+    }
+}
+
 /// Derives `subject --DEPENDS_ON--> target` from [`ObservationType::RESOURCE_REFERENCE`]
 /// observations that explicitly target another resource by identity.
 ///
@@ -637,48 +668,24 @@ impl DiscoveryRule for ResourceReferenceRule {
     }
 
     fn apply(&self, evidence: &[Evidence]) -> Vec<DiscoveryResult> {
-        let reference_evidences: Vec<&Evidence> = evidence
-            .iter()
-            .filter(|e| e.observation_type == ObservationType::RESOURCE_REFERENCE)
-            .collect();
-
-        if reference_evidences.is_empty() {
-            return vec![];
-        }
-
         let mut results: Vec<DiscoveryResult> = Vec::new();
         let mut discovered_rels: HashMap<
             (ResourceIdentity, ResourceIdentity),
             HashSet<EvidenceId>,
         > = HashMap::new();
 
-        for ev in &reference_evidences {
-            // Skip pure network endpoint mappings intended for RuntimeConnectionRule,
-            // and skip EndpointSlice routing references intended for EndpointSliceRule.
-            if let Some(ref_type) = ev.data.get("reference_type").and_then(|v| v.as_str()) {
-                if ref_type == "service_endpoint"
-                    || ref_type == "node_address"
-                    || ref_type == "endpoint_slice_member"
-                {
+        for ev in evidence
+            .iter()
+            .filter(|ev| ev.observation_type == ObservationType::RESOURCE_REFERENCE)
+        {
+            let target_identity = match decode_resource_reference(&ev.data) {
+                DecodedResourceReference::Excluded => continue,
+                DecodedResourceReference::MissingTarget => {
+                    results.push(DiscoveryResult::Insufficient);
                     continue;
                 }
-            } else if ev.data.get("address").is_some() && ev.data.get("target").is_none() {
-                continue;
-            }
-
-            let Some(target_val) = ev.data.get("target") else {
-                results.push(DiscoveryResult::Insufficient);
-                continue;
-            };
-
-            if target_val.is_null() {
-                results.push(DiscoveryResult::Insufficient);
-                continue;
-            }
-
-            let target_identity = match parse_resource_identity(target_val) {
-                Ok(id) => id,
-                Err(err) => {
+                DecodedResourceReference::Target(identity) => identity,
+                DecodedResourceReference::MalformedTarget(err) => {
                     results.push(DiscoveryResult::Invalid {
                         description: format!(
                             "RESOURCE_REFERENCE evidence {} has malformed 'target': {}",
