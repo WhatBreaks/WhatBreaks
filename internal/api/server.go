@@ -88,6 +88,7 @@ func (s *Server) setupRoutes() {
 	// 3. Resource inventory, detail, and dependency endpoints
 	s.mux.Handle("GET /api/v1/resources", s.handleListResources())
 	s.mux.Handle("GET /api/v1/resources/detail", s.handleResourceDetail())
+	s.mux.Handle("GET /api/v1/resources/versions", s.handleResourceVersions())
 	s.mux.Handle("GET /api/v1/dependencies", s.handleListDependencies())
 	s.mux.Handle("GET /api/v1/clusters", s.handleListClusters())
 	s.mux.Handle("GET /api/v1/system/health", s.handleSystemHealth())

@@ -30,6 +30,9 @@ var (
 	ErrWorkspaceRecoveryRequired = errors.New("state store: workspace recovery required")
 )
 
+// ConfigurationHistoryLimit bounds reads of recent configuration evidence.
+const ConfigurationHistoryLimit = 20
+
 // Store defines the persistent storage contract for universal WhatBreaks state.
 // All operations are explicitly partitioned by workspace_id to guarantee multi-tenant isolation.
 type Store interface {
@@ -62,6 +65,11 @@ type Store interface {
 
 	// ListEvidence returns all historical evidence observations in the workspace.
 	ListEvidence(ctx context.Context, workspaceID string) ([]Evidence, error)
+
+	// RecentConfigurations returns up to ConfigurationHistoryLimit provider configuration observations
+	// for a resource in the current inventory, newest first. It excludes evidence predating that
+	// resource's first observation and returns ErrResourceNotFound if the resource is absent.
+	RecentConfigurations(ctx context.Context, workspaceID string, subject ResourceIdentity) ([]Evidence, error)
 
 	// GetProvenanceForRelationship returns all evidence IDs supporting a specific relationship.
 	GetProvenanceForRelationship(ctx context.Context, workspaceID string, rel RelationshipKey) ([]string, error)

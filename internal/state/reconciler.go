@@ -158,10 +158,7 @@ func (r *DefaultReconciler) Reconcile(ctx context.Context, batch ObservationBatc
 
 	// 1. Validate & Transform Evidence + Extract Subject Resources (In-Memory)
 	domainEvidence := make([]Evidence, 0, len(batch.Evidence))
-	incomingSubjectResources := make(map[string]struct {
-		identity ResourceIdentity
-		time     time.Time
-	})
+	incomingSubjectResources := make(map[string]Resource)
 
 	for _, protoEv := range batch.Evidence {
 		if protoEv == nil {
@@ -220,12 +217,23 @@ func (r *DefaultReconciler) Reconcile(ctx context.Context, batch ObservationBatc
 		})
 
 		key := subjectID.String()
-		if existing, ok := incomingSubjectResources[key]; !ok || observedAt.After(existing.time) {
-			incomingSubjectResources[key] = struct {
-				identity ResourceIdentity
-				time     time.Time
-			}{identity: subjectID, time: observedAt}
+		resource, found := incomingSubjectResources[key]
+		if !found {
+			resource = Resource{
+				WorkspaceID:     ws,
+				Identity:        subjectID,
+				FirstObservedAt: observedAt,
+				LastObservedAt:  observedAt,
+			}
+		} else {
+			if observedAt.Before(resource.FirstObservedAt) {
+				resource.FirstObservedAt = observedAt
+			}
+			if observedAt.After(resource.LastObservedAt) {
+				resource.LastObservedAt = observedAt
+			}
 		}
+		incomingSubjectResources[key] = resource
 	}
 
 	// 2. DISCOVERY EXECUTION (In-Memory Pre-computation before ANY database transaction)
@@ -343,13 +351,8 @@ func (r *DefaultReconciler) Reconcile(ctx context.Context, batch ObservationBatc
 	// Architectural Invariant B: An unverified relationship endpoint must NOT be promoted into
 	// state_resources merely because it appears in a relationship. No phantom resources are synthesized.
 	var resourcesToSave []Resource
-	for _, inc := range incomingSubjectResources {
-		resourcesToSave = append(resourcesToSave, Resource{
-			WorkspaceID:     ws,
-			Identity:        inc.identity,
-			FirstObservedAt: inc.time,
-			LastObservedAt:  inc.time,
-		})
+	for _, resource := range incomingSubjectResources {
+		resourcesToSave = append(resourcesToSave, resource)
 	}
 
 	// 4. Resolve collection run coordinates

@@ -242,3 +242,27 @@ export async function analyzeImpact(
 
   return handleResponse<ImpactAnswer>(res);
 }
+
+export interface DeclaredVersions {
+  current?: string;
+  observed: string[];
+  reason?: string;
+  catalog?: {
+    status: "not_configured" | "available" | "unavailable";
+    tags: string[];
+  };
+}
+
+export async function getDeclaredVersions(
+  workspaceId: string,
+  { provider, resource_type, provider_id }: ResourceIdentity,
+  signal: AbortSignal,
+): Promise<DeclaredVersions> {
+  const params = new URLSearchParams({ provider, resource_type, provider_id });
+  const response = await fetch(`${API_BASE_URL}/api/v1/resources/versions?${params}`, {
+    headers: { "X-Workspace-ID": workspaceId },
+    credentials: "include",
+    signal,
+  });
+  return handleResponse<DeclaredVersions>(response);
+}
